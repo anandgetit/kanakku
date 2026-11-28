@@ -12,64 +12,75 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#0d6b57">
 <style>
-:root{--paper:#f2f5f2;--card:#fff;--ink:#15211e;--muted:#586964;--line:#dce3de;--accent:#0d6b57;--ok:#1a7a44;--bad:#b3261e}
-@media (prefers-color-scheme:dark){:root{--paper:#0f1513;--card:#17201d;--ink:#e8efec;--muted:#9fb1ab;--line:#2a3733;--accent:#4cc3a3;--ok:#6fd49a;--bad:#ff8a80}}
+:root{--paper:#f2f5f2;--card:#fff;--ink:#15211e;--muted:#586964;--line:#dce3de;--accent:#0d6b57;--accent-ink:#fff;--soft:#dff0ea;--ok:#1a7a44;--bad:#b3261e;--badsoft:#fbe6e3;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#0f1513;--card:#17201d;--ink:#e8efec;--muted:#9fb1ab;--line:#2a3733;--accent:#4cc3a3;--accent-ink:#0a1411;--soft:#183a31;--ok:#6fd49a;--bad:#ff8a80;--badsoft:#40201d;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
-main{max-width:430px;margin:0 auto}
-h1{font-size:24px;margin:8px 0 2px}
-p{margin:6px 0}
-.muted{color:var(--muted);font-size:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
-button{font:inherit;font-weight:700;width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:6px 0;cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-input{font:inherit;width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)}
-.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
-.row:first-child{border-top:0}
-.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
-pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--muted);margin:0}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+#app{position:relative;max-width:430px;height:100%;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;background:var(--paper)}
+@media (min-width:480px){#app{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+.hdr{display:flex;align-items:center;gap:10px;padding:max(14px,env(safe-area-inset-top)) 16px 8px}
+.hdr h1{font-size:22px;margin:0;flex:1;line-height:1.15}
+.pill{font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--soft);color:var(--accent)}
+.scr{flex:1;overflow-y:auto;padding:0 16px 120px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.sec{font-size:15px;font-weight:700;margin:18px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec small{font-weight:500;color:var(--muted);font-size:12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.tile .k{font-size:12px;color:var(--muted);font-weight:600}
+.tile .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.row{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-bottom:8px;display:block}
+.row .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.row .nm{font-weight:600}
+.amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:var(--ok)}.neg{color:var(--ink)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.day{font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px;display:flex;justify-content:space-between}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;padding:0 16px;width:100%;margin-top:8px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn[disabled]{opacity:.45}
+.btn.sm{min-height:40px;width:auto}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 74px 1fr 1fr;align-items:end;background:var(--card);border-top:1px solid var(--line);padding:6px 4px max(8px,env(safe-area-inset-bottom))}
+.tabs button{border:0;background:none;padding:8px 2px;font-size:12px;font-weight:700;color:var(--muted)}
+.tabs button.on{color:var(--accent)}
+.fab{width:58px;height:58px;border-radius:50%;background:var(--accent)!important;color:var(--accent-ink)!important;font-size:32px!important;line-height:1;margin:-26px auto 2px;box-shadow:0 4px 12px rgba(0,0,0,.25);padding:0!important}
+.drop{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:5}
+.sheet{background:var(--card);width:100%;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 16px max(18px,env(safe-area-inset-bottom))}
+.sheet h2{font-size:19px;margin:0 0 4px}
+.lbl{font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 4px}
+input[type=text],input[type=date],select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--paper)}
+input.big{font-size:26px;font-weight:700;min-height:56px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 2px}
+.seg button{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-weight:700}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 4px}
+.nav button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;min-width:44px;font-weight:700}
+.nav b{font-size:16px}
+.flt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:406px;bottom:96px;background:#1d2a26;color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center;z-index:9}
+.toast button{border:0;background:none;color:#9be0c8;font-weight:700}
+.err{background:var(--badsoft);color:var(--bad);border-radius:10px;padding:10px;font-size:14px;margin:8px 0}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px}
+.center img{width:96px;height:96px;border-radius:22px;margin:0 auto 12px;display:block}
+.center h1{text-align:center;margin:0 0 6px}
+.center p{text-align:center}
+.offline{background:#fff4d6;color:#7a5200;text-align:center;font-size:13px;font-weight:600;padding:4px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main>
-  <h1>MA's Wallet</h1>
-  <p class="muted">Sign-in test. This page only checks that Google sign-in works on your iPhone and that both of you can save a test record.</p>
-
-  <div class="card" id="signedOut">
-    <button class="primary" id="btnPopup">Sign in with Google</button>
-    <button id="btnRedirect">Sign in with Google (second method)</button>
-    <p class="muted">Try the first button. Use the second only if the first does not work. Tell me which one worked.</p>
-  </div>
-
-  <div id="signedIn" hidden>
-    <div class="card">
-      <p><span class="ok">Signed in</span></p>
-      <p id="who"></p>
-      <button id="btnOut">Sign out</button>
-    </div>
-    <div class="card">
-      <input id="note" type="text" placeholder="Type anything, for example: hello from my phone" maxlength="80">
-      <button class="primary" id="btnSave">Save a test record</button>
-      <p class="muted" id="saveMsg"></p>
-    </div>
-    <div class="card">
-      <p><b>Saved records</b> <span class="muted">(shared by both of you)</span></p>
-      <div id="list"><p class="muted">Nothing yet.</p></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <p class="muted"><b>Status</b></p>
-    <pre id="log">Starting…</pre>
-  </div>
-  <p class="muted" id="mode"></p>
-</main>
-
+<div id="app"><div class="center"><p class="muted">Loading…</p></div></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, setDoc, updateDoc, getDoc, writeBatch, onSnapshot, query, orderBy, serverTimestamp, arrayUnion } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBToDSZcyy10-KvmXjMQr0wvemeJpAnLXI",
@@ -80,68 +91,392 @@ const firebaseConfig = {
   appId: "1:639853137988:web:3dbe39fad2bd7f7d996c11"
 };
 
-const $ = id => document.getElementById(id);
-const log = m => { $('log').textContent = new Date().toLocaleTimeString() + '  ' + m + '\n' + $('log').textContent.slice(0, 1500); };
-const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-$('mode').textContent = standalone ? 'Opened from the Home Screen icon.' : 'Opened in the browser.';
+/* ---------- starting lists (stored in the database on first sign-in) ---------- */
+const CATS0 = [["edu", "Education", ["Tuition", "School fees", "Books and stationery", "Uniform", "Courses and exams"]], ["home", "Home running", ["Maid", "Milk", "Flower", "Iron", "Gas", "Water", "Paper"]], ["util", "Utilities and bills", ["Phone", "Electricity", "Internet", "TV or DTH", "Municipal water"]], ["maint", "Home maintenance and furnishings", ["Repairs", "Plumbing and electrical", "Painting", "Furniture", "Appliances", "Household items"]], ["society", "Society maintenance", ["Prime maintenance", "Prime renovation charges"]], ["food", "Food", ["Groceries and fruits", "Restaurant (eating out)", "Snacks and sweets"]], ["transport", "Transport", ["Fuel", "Vehicle service", "Parking and tolls", "Taxi and auto"]], ["health", "Health and fitness", ["Fitness", "Doctor and medical", "Medicines", "Tests"]], ["care", "Personal care", ["Haircut and parlour", "Massage", "Other personal care"]], ["cloth", "Clothing and shopping", ["Clothing", "Footwear", "Accessories"]], ["ins", "Insurance", ["Health", "Life", "Vehicle", "Home"]], ["travel", "Travel and holidays", ["Flight tickets", "Stay", "Local travel", "Holiday food", "Others"]], ["gifts", "Gifts, festivals and functions", ["Gifts", "Festivals", "Weddings and functions", "moi"]], ["fun", "Entertainment and leisure", ["Movies", "Subscriptions", "Hobbies", "Books"]], ["wetime", "We time", ["Travel and transport", "Food and drinks", "Tickets and activities", "Stay", "Shopping", "Other"]], ["tax", "Taxes and government fees", ["Property tax", "Income tax", "Vehicle tax", "Licences"]]];
+const ACCTS0 = [
+ ['anandbank','Anand IDBI','Anand','Savings account'],
+ ['monikabank','Monika IDBI','Monika','Savings account'],
+ ['ssa','SSA','Monika','Savings scheme'],
+ ['anandcash',"Anand's cash in hand",'Anand','Cash'],
+ ['monikacash',"Monika's cash in hand",'Monika','Cash'],
+ ['cash','Cash in hand','Household','Cash'],
+ ['savcash','Savings cash','Household','Cash'],
+ ['rent','Rent','Household','Savings account'],
+ ['div','Dividend','Household','Savings account'],
+ ['travel','Travel cash','Household','Cash'],
+ ['loans','Hand loans','Household','Lent out'],
+ ['card','Credit card','Anand','Credit card']
+];
+const SRC = ['Dividend','Interest','Other income','Rent','Salary'];
+const SRC_ACCT = {'Salary':'cash','Other income':'cash','Rent':'rent','Dividend':'div','Interest':'anandbank'};
+const PEOPLE = {'yoganand.r@gmail.com':'Anand','monika4anand@gmail.com':'Monika'};
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
-let app, auth, db, unsub = null;
-try {
-  app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  db = getFirestore(app);
-  log('Firebase started.');
-} catch (e) { log('Could not start Firebase: ' + e.message); }
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const todayStr = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const inr = n => { const v = Math.round(Number(n||0)*100)/100; return (v<0?'−':'')+'₹'+Math.abs(v).toLocaleString('en-IN',{maximumFractionDigits:2}); };
+const shiftMonth = (m,k) => { const [y,mo] = m.split('-').map(Number); const d = new Date(y,mo-1+k,1); return d.getFullYear()+'-'+pad(d.getMonth()+1); };
+const monthName = m => { const [y,mo] = m.split('-').map(Number); return MON[mo-1]+' '+y; };
+const dayLabel = d => { const [y,m,dd] = d.split('-').map(Number); return DOW[new Date(y,m-1,dd).getDay()]+' '+dd+' '+MON[m-1]; };
+const whoIs = e => PEOPLE[e] || (e||'').split('@')[0];
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
+const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
+const cmp = (a,b) => String(a).localeCompare(String(b));
+
+/* ---------- state ---------- */
+const S = { user:undefined, tab:'home', month:todayStr().slice(0,7), accts:[], cats:[], entries:[], f:null, sheet:null, hf:{kind:'all',cat:'All'}, err:'', online:navigator.onLine, loaded:{a:false,c:false,e:false} };
+let db, auth, unsubs = [];
+
+const acct = k => S.accts.find(a => a.id === k);
+const acctName = k => (acct(k)||{}).nick || k || '';
+const cat = id => S.cats.find(c => c.id === id);
+const live = () => S.entries.filter(e => !e.del);
+
+function delta(key){
+  let d = 0;
+  for (const e of live()) {
+    if (e.kind==='expense' && e.acct===key) d -= e.amt;
+    else if (e.kind==='income' && e.acct===key) d += e.amt;
+    else if (e.kind==='transfer') { if (e.to===key) d += e.amt; if (e.from===key) d -= e.amt; }
+  }
+  return d;
+}
+const isCard = a => a.type === 'Credit card';
+const balance = a => isCard(a) ? (a.open||0) - delta(a.id) : (a.open||0) + delta(a.id);
+
+/* ---------- Firebase start ---------- */
+const app0 = initializeApp(firebaseConfig);
+auth = getAuth(app0);
+try { db = initializeFirestore(app0, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { db = getFirestore(app0); }
 
 const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: 'select_account' });
+provider.setCustomParameters({ prompt:'select_account' });
 
-$('btnPopup').onclick = async () => {
-  log('Opening Google sign-in…');
-  try { await signInWithPopup(auth, provider); }
-  catch (e) { log('Sign-in problem (' + (e.code || 'error') + '): ' + e.message); }
-};
-$('btnRedirect').onclick = async () => {
-  log('Going to Google sign-in…');
-  try { await signInWithRedirect(auth, provider); }
-  catch (e) { log('Sign-in problem (' + (e.code || 'error') + '): ' + e.message); }
-};
-$('btnOut').onclick = async () => { await signOut(auth); log('Signed out.'); };
+getRedirectResult(auth).catch(e => { S.err = 'Sign-in problem (' + (e.code||'error') + '): ' + e.message; render(); });
 
-getRedirectResult(auth).then(r => { if (r && r.user) log('Returned from Google sign-in.'); })
-  .catch(e => log('Sign-in problem after returning (' + (e.code || 'error') + '): ' + e.message));
-
-$('btnSave').onclick = async () => {
-  const user = auth.currentUser; if (!user) return;
-  const text = $('note').value.trim() || '(no note)';
-  $('saveMsg').textContent = 'Saving…';
+onAuthStateChanged(auth, async user => {
+  unsubs.forEach(u => u()); unsubs = [];
+  S.user = user || null; S.err = '';
+  S.accts = []; S.cats = []; S.entries = []; S.loaded = {a:false,c:false,e:false};
+  render();
+  if (!user) return;
   try {
-    await addDoc(collection(db, 'tests'), { by: user.email, name: user.displayName || '', text, at: serverTimestamp() });
-    $('note').value = ''; $('saveMsg').textContent = 'Saved.'; log('Saved a test record.');
-  } catch (e) {
-    $('saveMsg').textContent = 'Not saved.'; log('Save problem (' + (e.code || 'error') + '): ' + e.message);
+    const m = await getDoc(doc(db,'meta','seed'));
+    if (!m.exists()) {
+      const b = writeBatch(db);
+      ACCTS0.forEach(([id,nick,owner,type],i) => b.set(doc(db,'accounts',id), {nick,owner,type,open:0,order:i}));
+      CATS0.forEach(([id,name,subs],i) => b.set(doc(db,'categories',id), {name,subs,order:i}));
+      b.set(doc(db,'meta','seed'), { by:user.email, at:serverTimestamp() });
+      await b.commit();
+    }
+  } catch (e) { /* offline or not yet reachable: listeners below still work */ }
+  const onErr = e => { S.err = e.code === 'permission-denied' ? 'This Google account is not allowed to use MA’s Wallet. Sign out and use your own account.' : 'Could not read data (' + (e.code||'error') + '): ' + e.message; render(); };
+  unsubs.push(onSnapshot(collection(db,'accounts'), snap => {
+    S.accts = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b) => (a.order||0)-(b.order||0)); S.loaded.a = true; render();
+  }, onErr));
+  unsubs.push(onSnapshot(collection(db,'categories'), snap => {
+    S.cats = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b) => (a.order||0)-(b.order||0)); S.loaded.c = true; render();
+  }, onErr));
+  unsubs.push(onSnapshot(query(collection(db,'entries'), orderBy('date','desc')), snap => {
+    S.entries = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b) => a.date===b.date ? atMs(b)-atMs(a) : (a.date<b.date?1:-1)); S.loaded.e = true; render();
+  }, onErr));
+});
+const atMs = e => (e.at && e.at.toMillis) ? e.at.toMillis() : Date.now() + 1e9;
+
+window.addEventListener('online', () => { S.online = true; render(); });
+window.addEventListener('offline', () => { S.online = false; render(); });
+
+/* ---------- views ---------- */
+function render(){
+  const root = $('app'); if (!root) return;
+  const prev = root.querySelector('.scr'); const top = prev ? prev.scrollTop : 0;
+  if (S.user === undefined) { root.innerHTML = '<div class="center"><p class="muted">Loading…</p></div>'; return; }
+  if (!S.user) { root.innerHTML = signInView(); return; }
+  let body;
+  if (S.err) body = '<div class="err">'+esc(S.err)+'</div><button class="btn" data-a="signout">Sign out</button>';
+  else if (!(S.loaded.a && S.loaded.c && S.loaded.e)) body = '<p class="muted">Loading your data…</p>';
+  else body = S.tab==='home' ? homeView() : S.tab==='hist' ? histView() : S.tab==='acct' ? acctView() : moreView();
+  const titles = {home:'Home',hist:'History',acct:'Accounts',more:'More'};
+  root.innerHTML =
+    (S.online ? '' : '<div class="offline">Offline. Entries will sync when you are back online.</div>') +
+    '<div class="hdr"><h1>'+titles[S.tab]+'</h1><span class="pill">'+esc(whoIs(S.user.email))+'</span></div>' +
+    '<div class="scr">'+body+'</div>' +
+    '<div class="tabs">'+
+      tabBtn('home','Home')+tabBtn('hist','History')+
+      '<button class="fab" data-a="add" aria-label="Add an entry">+</button>'+
+      tabBtn('acct','Accounts')+tabBtn('more','More')+
+    '</div>' + (S.sheet ? sheetView() : '');
+  const sc = root.querySelector('.scr'); if (sc) sc.scrollTop = top;
+}
+const tabBtn = (t,l) => '<button data-a="tab" data-t="'+t+'" class="'+(S.tab===t?'on':'')+'">'+l+'</button>';
+
+function signInView(){
+  return '<div class="center"><img src="icon-192.png" alt=""><h1>MA’s Wallet</h1><p class="muted">Anand and Monika’s shared household money tracker.</p>'+
+    (S.err ? '<div class="err">'+esc(S.err)+'</div>' : '')+
+    '<button class="btn primary" data-a="popup">Sign in with Google</button>'+
+    '<button class="btn" data-a="redirect" style="min-height:40px;font-weight:600">Trouble signing in? Try the other way</button></div>';
+}
+
+function monthEntries(m){ return live().filter(e => e.date.slice(0,7) === m); }
+
+function homeView(){
+  const m = S.month, es = monthEntries(m);
+  const spent = es.filter(e => e.kind==='expense').reduce((s,e) => s+e.amt, 0);
+  const inc = es.filter(e => e.kind==='income').reduce((s,e) => s+e.amt, 0);
+  const by = {};
+  es.filter(e => e.kind==='expense').forEach(e => { by[e.cat] = (by[e.cat]||0) + e.amt; });
+  const rows = Object.entries(by).sort((a,b) => b[1]-a[1]);
+  const mx = rows.length ? rows[0][1] : 1;
+  let h = monthNav() + '<div class="tiles"><div class="tile"><div class="k">Spent</div><div class="v">'+inr(spent)+'</div></div><div class="tile"><div class="k">Income</div><div class="v">'+inr(inc)+'</div></div></div>';
+  h += '<div class="sec">Where it went <small>'+monthName(m)+'</small></div>';
+  if (!rows.length) h += '<div class="card muted small">No expenses in this month yet. Tap the + button to add one.</div>';
+  rows.forEach(([cid,v]) => { const c = cat(cid); h += '<div class="row"><div class="top"><span class="nm">'+esc(c?c.name:cid)+'</span><span class="amt">'+inr(v)+'</span></div><div class="bar"><i style="width:'+Math.max(2,v/mx*100)+'%"></i></div></div>'; });
+  h += '<div class="sec">Latest entries</div>';
+  const rec = live().slice(0,5);
+  if (!rec.length) h += '<div class="card muted small">Nothing entered yet.</div>';
+  rec.forEach(e => { h += entryRow(e, true); });
+  h += '<div class="card small muted" style="margin-top:12px">Budgets and reports come in the next stage. For now this trial records your real expenses and income.</div>';
+  return h;
+}
+function monthNav(){
+  return '<div class="nav"><button data-a="mprev" aria-label="Previous month">‹</button><b>'+monthName(S.month)+'</b><button data-a="mnext" aria-label="Next month">›</button></div>';
+}
+
+function entryRow(e, showDate){
+  let t, sub, cls = 'neg', sign = '';
+  if (e.kind==='expense') { const c = cat(e.cat); t = e.sub || (c&&c.name) || 'Expense'; sub = (c?c.name+' · ':'') + acctName(e.acct); sign = '−'; }
+  else if (e.kind==='income') { t = e.src || 'Income'; sub = 'into ' + acctName(e.acct); cls = 'pos'; sign = '+'; }
+  else { t = 'Transfer'; sub = acctName(e.from) + ' → ' + acctName(e.to); }
+  sub += ' · ' + whoIs(e.by) + (showDate ? ' · ' + dayLabel(e.date) : '') + (e.note ? ' · ' + e.note : '');
+  return '<button class="row" data-a="edit" data-id="'+esc(e.id)+'"><div class="top"><span class="nm">'+esc(t)+'</span><span class="amt '+cls+'">'+sign+inr(e.amt)+'</span></div><div class="small muted">'+esc(sub)+'</div></button>';
+}
+
+function histView(){
+  let es = monthEntries(S.month);
+  if (S.hf.kind !== 'all') es = es.filter(e => e.kind === S.hf.kind);
+  if (S.hf.cat !== 'All') es = es.filter(e => e.kind==='expense' && e.cat === S.hf.cat);
+  const cats = [...S.cats].sort((a,b) => cmp(a.name,b.name));
+  let h = monthNav() + '<div class="flt"><select data-ch="hkind" aria-label="Type"><option value="all"'+(S.hf.kind==='all'?' selected':'')+'>All types</option><option value="expense"'+(S.hf.kind==='expense'?' selected':'')+'>Expenses</option><option value="income"'+(S.hf.kind==='income'?' selected':'')+'>Income</option><option value="transfer"'+(S.hf.kind==='transfer'?' selected':'')+'>Transfers</option></select>'+
+    '<select data-ch="hcat" aria-label="Category"><option value="All">All categories</option>'+cats.map(c => '<option value="'+esc(c.id)+'"'+(S.hf.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>';
+  if (!es.length) return h + '<div class="card muted small" style="margin-top:12px">No entries for this selection.</div>';
+  const days = [...new Set(es.map(e => e.date))];
+  days.forEach(d => {
+    const de = es.filter(e => e.date === d), tot = de.filter(e => e.kind==='expense').reduce((s,e) => s+e.amt, 0);
+    h += '<div class="day"><span>'+dayLabel(d)+'</span><span class="num">'+(tot ? 'spent '+inr(tot) : '')+'</span></div>';
+    de.forEach(e => { h += entryRow(e, false); });
+  });
+  return h;
+}
+
+function acctView(){
+  const held = S.accts.filter(a => !isCard(a)).reduce((s,a) => s+balance(a), 0);
+  const owed = S.accts.filter(isCard).reduce((s,a) => s+balance(a), 0);
+  let h = '<div class="tiles"><div class="tile"><div class="k">Money held</div><div class="v">'+inr(held)+'</div></div><div class="tile"><div class="k">Credit card owed</div><div class="v">'+inr(owed)+'</div></div></div>';
+  h += '<div class="sec">All accounts <small>tap to set the opening balance</small></div>';
+  [...S.accts].sort((a,b) => cmp(a.nick,b.nick)).forEach(a => {
+    h += '<button class="row" data-a="acctopen" data-id="'+esc(a.id)+'"><div class="top"><span class="nm">'+esc(a.nick)+'</span><span class="amt">'+(isCard(a)?'owed ':'')+inr(balance(a))+'</span></div><div class="small muted">'+esc(a.owner)+' · '+esc(a.type)+' · opening '+inr(a.open||0)+'</div></button>';
+  });
+  return h;
+}
+
+function moreView(){
+  const n = S.entries.length;
+  return '<div class="card"><b>'+esc(S.user.displayName||'')+'</b><div class="small muted">'+esc(S.user.email)+'</div></div>'+
+    '<div class="sec">Lists</div>'+
+    '<button class="btn" data-a="addsubopen">Add a subcategory</button>'+
+    '<button class="btn" data-a="addcatopen">Add a category</button>'+
+    '<div class="sec">Trial tools</div>'+
+    '<div class="card small muted">Clearing removes every income, expense and transfer entry for both of you. Accounts and opening balances stay as they are. You currently have '+n+' entries.</div>'+
+    '<button class="btn danger" data-a="clearopen"'+(n?'':' disabled')+'>Clear all entries</button>'+
+    '<div class="sec">Account</div>'+
+    '<button class="btn" data-a="signout">Sign out</button>'+
+    '<p class="small muted" style="margin-top:16px">MA’s Wallet · trial version. If the app looks out of date after an update, close it fully from the app switcher and open it again.</p>';
+}
+
+/* ---------- sheets ---------- */
+function opts(list, sel, ph){
+  return (ph ? '<option value="">'+esc(ph)+'</option>' : '') + list.map(([v,t]) => '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>').join('');
+}
+function sheetView(){
+  const sh = S.sheet; let b = '';
+  if (sh.t === 'entry') b = entrySheet();
+  else if (sh.t === 'acct') {
+    const a = acct(sh.id);
+    b = '<h2>'+esc(a.nick)+'</h2><div class="small muted">'+esc(a.owner)+' · '+esc(a.type)+'</div>'+
+      '<div class="lbl">'+(isCard(a)?'Amount owed at the start (₹)':'Opening balance (₹)')+'</div><input type="text" inputmode="decimal" class="big" id="fOpen" value="'+esc(a.open||0)+'">'+
+      '<button class="btn primary" data-a="saveopen">Save</button><button class="btn" data-a="close">Cancel</button>';
   }
+  else if (sh.t === 'addsub') {
+    const cats = [...S.cats].sort((a,b) => cmp(a.name,b.name));
+    b = '<h2>Add a subcategory</h2><div class="lbl">Category</div><select id="fCat">'+opts(cats.map(c => [c.id,c.name]), '', 'Choose a category')+'</select>'+
+      '<div class="lbl">New subcategory name</div><input type="text" id="fName" maxlength="40" autocomplete="off" placeholder="For example, Eating out">'+
+      (sh.err ? '<div class="err">'+esc(sh.err)+'</div>' : '')+
+      '<button class="btn primary" data-a="savesub">Add</button><button class="btn" data-a="close">Cancel</button>';
+  }
+  else if (sh.t === 'addcat') {
+    b = '<h2>Add a category</h2><div class="lbl">Category name</div><input type="text" id="fName" maxlength="40" autocomplete="off" placeholder="For example, Pets">'+
+      '<div class="lbl">First subcategory</div><input type="text" id="fSub" maxlength="40" autocomplete="off" placeholder="For example, Pet food">'+
+      '<div class="small muted" style="margin-top:6px">Every entry needs a subcategory, so a new category starts with one.</div>'+
+      (sh.err ? '<div class="err">'+esc(sh.err)+'</div>' : '')+
+      '<button class="btn primary" data-a="savecat">Add</button><button class="btn" data-a="close">Cancel</button>';
+  }
+  else if (sh.t === 'clear') {
+    b = '<h2>Clear all entries?</h2><p>This permanently deletes all <b>'+S.entries.length+'</b> income, expense and transfer entries for both of you. Accounts and opening balances stay.</p>'+
+      '<div class="lbl">Type CLEAR to confirm</div><input type="text" id="fClear" autocomplete="off" autocapitalize="characters">'+
+      '<button class="btn danger" data-a="doclear" id="btnClear" disabled>Delete all entries</button><button class="btn" data-a="close">Cancel</button>';
+  }
+  return '<div class="drop" data-a="backdrop"><div class="sheet" data-stop="1" role="dialog" aria-modal="true">'+b+'</div></div>';
+}
+
+function entrySheet(){
+  const f = S.f, editing = !!f.id;
+  const cats = [...S.cats].sort((a,b) => cmp(a.name,b.name));
+  const c = cat(f.cat);
+  const accAll = [...S.accts].sort((a,b) => cmp(a.nick,b.nick)).map(a => [a.id,a.nick]);
+  const accPay = [...S.accts].filter(a => a.id!=='cash' && a.id!=='savcash').sort((a,b) => cmp(a.nick,b.nick)).map(a => [a.id,a.nick]);
+  const accIn = [...S.accts].filter(a => !isCard(a)).sort((a,b) => cmp(a.nick,b.nick)).map(a => [a.id,a.nick]);
+  let b = '<h2>'+(editing?'Edit entry':'New entry')+'</h2>';
+  if (!editing) b += '<div class="seg">'+['expense','income','transfer'].map(k => '<button data-a="kind" data-k="'+k+'" class="'+(f.kind===k?'on':'')+'">'+k[0].toUpperCase()+k.slice(1)+'</button>').join('')+'</div>';
+  b += '<div class="lbl">Amount (₹)</div><input type="text" inputmode="decimal" class="big" id="fAmt" value="'+esc(f.amt)+'" placeholder="0" autocomplete="off">';
+  if (f.kind === 'expense') {
+    b += '<div class="lbl">Category</div><select id="fCat" data-ch="fcat">'+opts(cats.map(x => [x.id,x.name]), f.cat, 'Choose a category')+'</select>';
+    if (c) b += '<div class="lbl">Subcategory</div><select id="fSub">'+opts([...c.subs].sort(cmp).map(s => [s,s]), f.sub, 'Choose a subcategory')+'</select>';
+    b += '<div class="lbl">Paid from</div><select id="fAcct">'+opts(accPay, f.acct)+'</select><div class="small muted" style="margin-top:4px">Expenses are not paid from Cash in hand or Savings cash. Move cash to Anand’s or Monika’s cash first.</div>';
+  } else if (f.kind === 'income') {
+    b += '<div class="lbl">Source</div><select id="fSrc" data-ch="fsrc">'+opts(SRC.map(s => [s,s]), f.src)+'</select>'+
+      '<div class="lbl">Received in</div><select id="fAcct">'+opts(accIn, f.acct)+'</select>';
+  } else {
+    b += '<div class="lbl">From</div><select id="fFrom">'+opts(accAll, f.from)+'</select><div class="lbl">To</div><select id="fTo">'+opts(accAll, f.to)+'</select>';
+  }
+  b += '<div class="lbl">Date</div><input type="date" id="fDate" value="'+esc(f.date)+'"><div class="lbl">Note (optional)</div><input type="text" id="fNote" maxlength="80" value="'+esc(f.note)+'" autocomplete="off">';
+  if (f.err) b += '<div class="err">'+esc(f.err)+'</div>';
+  b += '<button class="btn primary" data-a="save">'+(editing?'Save changes':'Save')+'</button>'+(editing ? '<button class="btn danger" data-a="del">Delete this entry</button>' : '')+'<button class="btn" data-a="close">Cancel</button>';
+  return b;
+}
+
+/* ---------- actions ---------- */
+function newEntry(kind){
+  const me = S.user ? (PEOPLE[S.user.email]||'') : '';
+  const last = lsGet('mw-last-acct');
+  const dflt = (last && acct(last) && last!=='cash' && last!=='savcash') ? last : (me==='Monika' ? 'monikacash' : 'anandcash');
+  return { id:null, kind, amt:'', date:todayStr(), cat:'', sub:'', acct: kind==='income' ? SRC_ACCT.Salary : dflt, src:'Salary', from:'anandbank', to:'anandcash', note:'', err:'' };
+}
+function cap(){
+  const f = S.f; if (!f) return;
+  const g = id => $(id) ? $(id).value : undefined;
+  if (g('fAmt') !== undefined) f.amt = g('fAmt');
+  if (g('fDate') !== undefined) f.date = g('fDate');
+  if (g('fNote') !== undefined) f.note = g('fNote');
+  if (g('fCat') !== undefined) f.cat = g('fCat');
+  if (g('fSub') !== undefined) f.sub = g('fSub');
+  if (g('fAcct') !== undefined) f.acct = g('fAcct');
+  if (g('fSrc') !== undefined) f.src = g('fSrc');
+  if (g('fFrom') !== undefined) f.from = g('fFrom');
+  if (g('fTo') !== undefined) f.to = g('fTo');
+}
+const parseAmt = v => { const n = Number(String(v).replace(/[,\s₹]/g,'')); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
+
+function toast(msg, undo){
+  const old = document.querySelector('.toast'); if (old) old.remove();
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status');
+  const sp = document.createElement('span'); sp.textContent = msg; t.append(sp);
+  if (undo) { const bt = document.createElement('button'); bt.textContent = 'Undo'; bt.onclick = () => { t.remove(); undo(); }; t.append(bt); }
+  document.body.append(t); setTimeout(() => t.remove(), 5000);
+}
+const fail = e => toast('Not saved (' + (e && e.code || 'error') + ')');
+
+function save(){
+  cap(); const f = S.f, amt = parseAmt(f.amt), by = S.user.email;
+  let err = '';
+  if (!(amt > 0)) err = 'Enter an amount greater than zero.';
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) err = 'Choose a date.';
+  else if (f.kind==='expense' && (!f.cat || !f.sub)) err = 'Choose a category and a subcategory.';
+  else if (f.kind==='expense' && !f.acct) err = 'Choose the account it was paid from.';
+  else if (f.kind==='transfer' && f.from === f.to) err = 'From and To must be different accounts.';
+  if (err) { f.err = err; render(); return; }
+  const data = { kind:f.kind, date:f.date, amt, note:f.note.trim() };
+  if (f.kind==='expense') { data.cat = f.cat; data.sub = f.sub; data.acct = f.acct; lsSet('mw-last-acct', f.acct); }
+  else if (f.kind==='income') { data.src = f.src; data.acct = f.acct; }
+  else { data.from = f.from; data.to = f.to; }
+  if (f.id) updateDoc(doc(db,'entries',f.id), { ...data, edited:by, upd:serverTimestamp() }).catch(fail);
+  else addDoc(collection(db,'entries'), { ...data, by, del:false, at:serverTimestamp() }).catch(fail);
+  S.month = f.date.slice(0,7) > S.month || f.date.slice(0,7) < S.month ? f.date.slice(0,7) : S.month;
+  S.sheet = null; S.f = null; render(); toast('Saved.');
+}
+
+const A = {
+  tab(d){ S.tab = d.t; S.sheet = null; render(); },
+  mprev(){ S.month = shiftMonth(S.month,-1); render(); },
+  mnext(){ S.month = shiftMonth(S.month,1); render(); },
+  add(){ S.f = newEntry('expense'); S.sheet = {t:'entry'}; render(); },
+  kind(d){ cap(); const keep = {amt:S.f.amt, date:S.f.date, note:S.f.note}; S.f = { ...newEntry(d.k), ...keep }; render(); },
+  edit(d){
+    const e = S.entries.find(x => x.id === d.id); if (!e) return;
+    S.f = { id:e.id, kind:e.kind, amt:String(e.amt), date:e.date, cat:e.cat||'', sub:e.sub||'', acct:e.acct||'', src:e.src||'Salary', from:e.from||'anandbank', to:e.to||'anandcash', note:e.note||'', err:'' };
+    S.sheet = {t:'entry'}; render();
+  },
+  save, close(){ S.sheet = null; S.f = null; render(); },
+  backdrop(d, ev){ if (ev.target.classList.contains('drop')) A.close(); },
+  del(){
+    const id = S.f.id; updateDoc(doc(db,'entries',id), { del:true, edited:S.user.email, upd:serverTimestamp() }).catch(fail);
+    S.sheet = null; S.f = null; render();
+    toast('Entry deleted.', () => updateDoc(doc(db,'entries',id), { del:false }).catch(fail));
+  },
+  acctopen(d){ S.sheet = {t:'acct', id:d.id}; render(); },
+  saveopen(){
+    const v = parseAmt($('fOpen').value); if (isNaN(v)) { toast('Enter a number.'); return; }
+    updateDoc(doc(db,'accounts',S.sheet.id), { open:v }).catch(fail); S.sheet = null; render(); toast('Opening balance saved.');
+  },
+  addsubopen(){ S.sheet = {t:'addsub'}; render(); },
+  addcatopen(){ S.sheet = {t:'addcat'}; render(); },
+  savesub(){
+    const cid = $('fCat').value, name = $('fName').value.trim().replace(/\s+/g,' ');
+    const c = cat(cid); let err = '';
+    if (!c) err = 'Choose a category.'; else if (!name) err = 'Type a name.';
+    else if (c.subs.some(s => s.toLowerCase() === name.toLowerCase())) err = 'That subcategory already exists here.';
+    if (err) { S.sheet.err = err; render(); $('fCat').value = cid; $('fName').value = name; return; }
+    updateDoc(doc(db,'categories',cid), { subs: arrayUnion(name) }).catch(fail); S.sheet = null; render(); toast('Subcategory added.');
+  },
+  savecat(){
+    const name = $('fName').value.trim().replace(/\s+/g,' '), sub = $('fSub').value.trim().replace(/\s+/g,' '); let err = '';
+    if (!name || !sub) err = 'Type both a category and a first subcategory.';
+    else if (S.cats.some(c => c.name.toLowerCase() === name.toLowerCase())) err = 'That category already exists.';
+    if (err) { S.sheet.err = err; render(); $('fName').value = name; $('fSub').value = sub; return; }
+    const id = 'c' + Date.now().toString(36);
+    setDoc(doc(db,'categories',id), { name, subs:[sub], order:S.cats.length }).catch(fail); S.sheet = null; render(); toast('Category added.');
+  },
+  clearopen(){ S.sheet = {t:'clear'}; render(); },
+  async doclear(){
+    const ids = S.entries.map(e => e.id); S.sheet = null; render(); toast('Clearing…');
+    try { for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i,i+400).forEach(id => b.delete(doc(db,'entries',id))); await b.commit(); } toast('All entries cleared.'); }
+    catch (e) { fail(e); }
+  },
+  async popup(){ S.err = ''; try { await signInWithPopup(auth, provider); } catch (e) { S.err = 'Sign-in problem (' + (e.code||'error') + '): ' + e.message; render(); } },
+  async redirect(){ S.err = ''; try { await signInWithRedirect(auth, provider); } catch (e) { S.err = 'Sign-in problem (' + (e.code||'error') + '): ' + e.message; render(); } },
+  async signout(){ await signOut(auth); }
 };
 
-onAuthStateChanged(auth, user => {
-  if (unsub) { unsub(); unsub = null; }
-  $('signedOut').hidden = !!user; $('signedIn').hidden = !user;
-  if (!user) { log('Not signed in.'); return; }
-  $('who').textContent = (user.displayName || '') + '  ' + user.email;
-  log('Signed in as ' + user.email);
-  const q = query(collection(db, 'tests'), orderBy('at', 'desc'), limit(10));
-  unsub = onSnapshot(q, snap => {
-    const box = $('list'); box.innerHTML = '';
-    if (snap.empty) { box.innerHTML = '<p class="muted">Nothing yet.</p>'; return; }
-    snap.forEach(d => {
-      const v = d.data(), row = document.createElement('div'); row.className = 'row';
-      const a = document.createElement('span'), b = document.createElement('span');
-      a.textContent = v.text; b.className = 'muted';
-      b.textContent = (v.by || '').split('@')[0] + (v.at && v.at.toDate ? ' · ' + v.at.toDate().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '');
-      row.append(a, b); box.append(row);
-    });
-  }, e => log('Could not read records (' + (e.code || 'error') + '): ' + e.message));
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-a]'); if (!el) return;
+  if (el.dataset.a === 'backdrop' && ev.target !== el) return;
+  const fn = A[el.dataset.a]; if (fn) fn(el.dataset, ev);
 });
+document.addEventListener('change', ev => {
+  const k = ev.target.dataset && ev.target.dataset.ch; if (!k) return;
+  if (k === 'hkind') { S.hf.kind = ev.target.value; render(); }
+  else if (k === 'hcat') { S.hf.cat = ev.target.value; render(); }
+  else if (k === 'fcat') { cap(); S.f.sub = ''; render(); }
+  else if (k === 'fsrc') { cap(); S.f.acct = SRC_ACCT[S.f.src] || S.f.acct; render(); }
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'fClear') { const b = $('btnClear'); if (b) b.disabled = ev.target.value.trim().toUpperCase() !== 'CLEAR'; }
+});
+render();
 </script>
 </body>
 </html>
