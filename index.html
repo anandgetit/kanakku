@@ -128,7 +128,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
 const cmp = (a,b) => String(a).localeCompare(String(b));
 
 /* ---------- state ---------- */
-const S = { user:undefined, tab:'home', month:todayStr().slice(0,7), accts:[], cats:[], entries:[], f:null, sheet:null, hf:{kind:'all',cat:'All'}, err:'', online:navigator.onLine, loaded:{a:false,c:false,e:false} };
+const S = { user:undefined, tab:'home', month:todayStr().slice(0,7), accts:[], cats:[], entries:[], f:null, sheet:null, hf:{kind:'all',cat:'All',day:''}, err:'', online:navigator.onLine, loaded:{a:false,c:false,e:false} };
 let db, auth, unsubs = [];
 
 const acct = k => S.accts.find(a => a.id === k);
@@ -232,7 +232,15 @@ function homeView(){
   es.filter(e => e.kind==='expense').forEach(e => { by[e.cat] = (by[e.cat]||0) + e.amt; });
   const rows = Object.entries(by).sort((a,b) => b[1]-a[1]);
   const mx = rows.length ? rows[0][1] : 1;
-  let h = monthNav() + '<div class="tiles"><div class="tile"><div class="k">Spent</div><div class="v">'+inr(spent)+'</div></div><div class="tile"><div class="k">Income</div><div class="v">'+inr(inc)+'</div></div></div>';
+  const me = PEOPLE[S.user.email] || '', mk = me==='Monika' ? 'monikacash' : 'anandcash', ma = acct(mk), ha = acct('cash');
+  let h = monthNav(false);
+  if (ma) {
+    const recv = es.filter(e => (e.kind==='income' && e.acct===mk) || (e.kind==='transfer' && e.to===mk)).reduce((s,e) => s+e.amt, 0);
+    const out = es.filter(e => e.kind==='expense' && e.acct===mk).reduce((s,e) => s+e.amt, 0);
+    h += '<div class="sec" style="margin-top:6px">'+esc(ma.nick)+' <small>'+monthName(m)+'</small></div><div class="tiles" style="grid-template-columns:1fr 1fr 1fr"><div class="tile"><div class="k">Received</div><div class="v" style="font-size:17px">'+inr(recv)+'</div></div><div class="tile"><div class="k">Expenses</div><div class="v" style="font-size:17px">'+inr(out)+'</div></div><div class="tile"><div class="k">Balance now</div><div class="v" style="font-size:17px">'+inr(balance(ma))+'</div></div></div>';
+  }
+  if (ha) h += '<div class="tiles" style="margin-top:10px"><div class="tile" style="grid-column:1/3"><div class="k">Cash in hand (salary account) · balance now</div><div class="v">'+inr(balance(ha))+'</div></div></div>';
+  h += '<div class="sec">Household this month</div><div class="tiles"><div class="tile"><div class="k">Spent</div><div class="v">'+inr(spent)+'</div></div><div class="tile"><div class="k">Income</div><div class="v">'+inr(inc)+'</div></div></div>';
   h += '<div class="sec">Where it went <small>'+monthName(m)+'</small></div>';
   if (!rows.length) h += '<div class="card muted small">No expenses in this month yet. Tap the + button to add one.</div>';
   rows.forEach(([cid,v]) => { const c = cat(cid); h += '<div class="row"><div class="top"><span class="nm">'+esc(c?c.name:cid)+'</span><span class="amt">'+inr(v)+'</span></div><div class="bar"><i style="width:'+Math.max(2,v/mx*100)+'%"></i></div></div>'; });
@@ -243,8 +251,9 @@ function homeView(){
   h += '<div class="card small muted" style="margin-top:12px">Budgets and reports come in the next stage. For now this trial records your real expenses and income.</div>';
   return h;
 }
-function monthNav(){
-  return '<div class="nav"><button data-a="mprev" aria-label="Previous month">‹</button><b>'+monthName(S.month)+'</b><button data-a="mnext" aria-label="Next month">›</button></div>';
+function monthNav(picker){
+  const mid = picker ? '<input type="month" data-ch="hmonth" aria-label="Month" value="'+esc(S.month)+'" style="flex:1;text-align:center;font-weight:700">' : '<b>'+monthName(S.month)+'</b>';
+  return '<div class="nav"><button data-a="mprev" aria-label="Previous month">‹</button>'+mid+'<button data-a="mnext" aria-label="Next month">›</button></div>';
 }
 
 function entryRow(e, showDate){
@@ -257,12 +266,15 @@ function entryRow(e, showDate){
 }
 
 function histView(){
-  let es = monthEntries(S.month);
+  let es = S.hf.day ? live().filter(e => e.date === S.hf.day) : monthEntries(S.month);
   if (S.hf.kind !== 'all') es = es.filter(e => e.kind === S.hf.kind);
   if (S.hf.cat !== 'All') es = es.filter(e => e.kind==='expense' && e.cat === S.hf.cat);
   const cats = [...S.cats].sort((a,b) => cmp(a.name,b.name));
-  let h = monthNav() + '<div class="flt"><select data-ch="hkind" aria-label="Type"><option value="all"'+(S.hf.kind==='all'?' selected':'')+'>All types</option><option value="expense"'+(S.hf.kind==='expense'?' selected':'')+'>Expenses</option><option value="income"'+(S.hf.kind==='income'?' selected':'')+'>Income</option><option value="transfer"'+(S.hf.kind==='transfer'?' selected':'')+'>Transfers</option></select>'+
-    '<select data-ch="hcat" aria-label="Category"><option value="All">All categories</option>'+cats.map(c => '<option value="'+esc(c.id)+'"'+(S.hf.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>';
+  let h = monthNav(true) + '<div class="flt"><select data-ch="hkind" aria-label="Type"><option value="all"'+(S.hf.kind==='all'?' selected':'')+'>All types</option><option value="expense"'+(S.hf.kind==='expense'?' selected':'')+'>Expenses</option><option value="income"'+(S.hf.kind==='income'?' selected':'')+'>Income</option><option value="transfer"'+(S.hf.kind==='transfer'?' selected':'')+'>Transfers</option></select>'+
+    '<select data-ch="hcat" aria-label="Category"><option value="All">All categories</option>'+cats.map(c => '<option value="'+esc(c.id)+'"'+(S.hf.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>'+
+    '<div class="lbl" style="margin-top:6px">Show one day only</div><div style="display:flex;gap:8px"><input type="date" data-ch="hday" aria-label="Day" value="'+esc(S.hf.day)+'">'+(S.hf.day ? '<button class="btn sm" data-a="clearday" style="margin-top:0">Clear</button>' : '')+'</div>';
+  const sp = es.filter(e => e.kind==='expense').reduce((s,e) => s+e.amt, 0), ic = es.filter(e => e.kind==='income').reduce((s,e) => s+e.amt, 0);
+  h += '<div class="small muted" style="margin:8px 0 0">'+(S.hf.day ? dayLabel(S.hf.day) : monthName(S.month))+': spent <b>'+inr(sp)+'</b> · income <b>'+inr(ic)+'</b> · '+es.length+' entries</div>';
   if (!es.length) return h + '<div class="card muted small" style="margin-top:12px">No entries for this selection.</div>';
   const days = [...new Set(es.map(e => e.date))];
   days.forEach(d => {
@@ -411,8 +423,9 @@ function save(){
 
 const A = {
   tab(d){ S.tab = d.t; S.sheet = null; render(); },
-  mprev(){ S.month = shiftMonth(S.month,-1); render(); },
-  mnext(){ S.month = shiftMonth(S.month,1); render(); },
+  clearday(){ S.hf.day = ''; render(); },
+  mprev(){ S.month = shiftMonth(S.month,-1); S.hf.day = ''; render(); },
+  mnext(){ S.month = shiftMonth(S.month,1); S.hf.day = ''; render(); },
   add(){ S.f = newEntry('expense'); S.sheet = {t:'entry'}; render(); },
   kind(d){ cap(); const keep = {amt:S.f.amt, date:S.f.date, note:S.f.note}; S.f = { ...newEntry(d.k), ...keep }; render(); },
   edit(d){
@@ -470,6 +483,8 @@ document.addEventListener('change', ev => {
   const k = ev.target.dataset && ev.target.dataset.ch; if (!k) return;
   if (k === 'hkind') { S.hf.kind = ev.target.value; render(); }
   else if (k === 'hcat') { S.hf.cat = ev.target.value; render(); }
+  else if (k === 'hmonth') { if (/^\d{4}-\d{2}$/.test(ev.target.value)) { S.month = ev.target.value; S.hf.day = ''; render(); } }
+  else if (k === 'hday') { S.hf.day = ev.target.value; if (S.hf.day) S.month = S.hf.day.slice(0,7); render(); }
   else if (k === 'fcat') { cap(); S.f.sub = ''; render(); }
   else if (k === 'fsrc') { cap(); S.f.acct = SRC_ACCT[S.f.src] || S.f.acct; render(); }
 });
