@@ -240,7 +240,6 @@ function homeView(){
     h += '<div class="sec" style="margin-top:6px">'+esc(ma.nick)+' <small>'+monthName(m)+'</small></div><div class="tiles" style="grid-template-columns:1fr 1fr 1fr"><div class="tile"><div class="k">Received</div><div class="v" style="font-size:17px">'+inr(recv)+'</div></div><div class="tile"><div class="k">Expenses</div><div class="v" style="font-size:17px">'+inr(out)+'</div></div><div class="tile"><div class="k">Balance now</div><div class="v" style="font-size:17px">'+inr(balance(ma))+'</div></div></div>';
   }
   if (ha) h += '<div class="tiles" style="margin-top:10px"><div class="tile" style="grid-column:1/3"><div class="k">Cash in hand (salary account) · balance now</div><div class="v">'+inr(balance(ha))+'</div></div></div>';
-  h += '<div class="sec">Household this month</div><div class="tiles"><div class="tile"><div class="k">Spent</div><div class="v">'+inr(spent)+'</div></div><div class="tile"><div class="k">Income</div><div class="v">'+inr(inc)+'</div></div></div>';
   h += '<div class="sec">Where it went <small>'+monthName(m)+'</small></div>';
   if (!rows.length) h += '<div class="card muted small">No expenses in this month yet. Tap the + button to add one.</div>';
   rows.forEach(([cid,v]) => { const c = cat(cid); h += '<div class="row"><div class="top"><span class="nm">'+esc(c?c.name:cid)+'</span><span class="amt">'+inr(v)+'</span></div><div class="bar"><i style="width:'+Math.max(2,v/mx*100)+'%"></i></div></div>'; });
