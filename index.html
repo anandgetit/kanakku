@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#0d6b57">
 <style>
-:root{--paper:#f2f5f2;--card:#fff;--ink:#15211e;--muted:#586964;--line:#dce3de;--accent:#0d6b57;--accent-ink:#fff;--soft:#dff0ea;--ok:#1a7a44;--bad:#b3261e;--badsoft:#fbe6e3;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--paper:#0f1513;--card:#17201d;--ink:#e8efec;--muted:#9fb1ab;--line:#2a3733;--accent:#4cc3a3;--accent-ink:#0a1411;--soft:#183a31;--ok:#6fd49a;--bad:#ff8a80;--badsoft:#40201d;color-scheme:dark}}
+:root{--paper:#f2f5f2;--card:#fff;--ink:#15211e;--muted:#586964;--line:#dce3de;--accent:#0d6b57;--accent-ink:#fff;--soft:#dff0ea;--ok:#1a7a44;--bad:#b3261e;--badsoft:#fbe6e3;--warn:#9a5200;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#0f1513;--card:#17201d;--ink:#e8efec;--muted:#9fb1ab;--line:#2a3733;--accent:#4cc3a3;--accent-ink:#0a1411;--soft:#183a31;--ok:#6fd49a;--bad:#ff8a80;--badsoft:#40201d;--warn:#f0b35c;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--paper);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
@@ -41,14 +41,18 @@ button{cursor:pointer}
 .pos{color:var(--ok)}.neg{color:var(--ink)}
 .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar i.warn{background:var(--warn)}.bar i.over{background:var(--bad)}
+.lnk{border:0;background:none;color:var(--accent);font-weight:700;font-size:12px;padding:2px 0}
+.stt{display:flex;justify-content:space-between;font-size:13px;margin-top:4px}
+.stt .ok{color:var(--ok);font-weight:700}.stt .warn{color:var(--warn);font-weight:700}.stt .over{color:var(--bad);font-weight:700}
 .day{font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px;display:flex;justify-content:space-between}
 .btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;padding:0 16px;width:100%;margin-top:8px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
 .btn[disabled]{opacity:.45}
 .btn.sm{min-height:40px;width:auto}
-.tabs{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 74px 1fr 1fr;align-items:end;background:var(--card);border-top:1px solid var(--line);padding:6px 4px max(8px,env(safe-area-inset-bottom))}
-.tabs button{border:0;background:none;padding:8px 2px;font-size:12px;font-weight:700;color:var(--muted)}
+.tabs{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 70px 1fr 1fr 1fr;align-items:end;background:var(--card);border-top:1px solid var(--line);padding:6px 4px max(8px,env(safe-area-inset-bottom))}
+.tabs button{border:0;background:none;padding:8px 0;font-size:11.5px;font-weight:700;color:var(--muted)}
 .tabs button.on{color:var(--accent)}
 .fab{width:58px;height:58px;border-radius:50%;background:var(--accent)!important;color:var(--accent-ink)!important;font-size:32px!important;line-height:1;margin:-26px auto 2px;box-shadow:0 4px 12px rgba(0,0,0,.25);padding:0!important}
 .drop{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:5}
@@ -128,7 +132,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
 const cmp = (a,b) => String(a).localeCompare(String(b));
 
 /* ---------- state ---------- */
-const S = { user:undefined, tab:'home', month:todayStr().slice(0,7), accts:[], cats:[], entries:[], f:null, sheet:null, hf:{kind:'all',cat:'All',day:''}, err:'', online:navigator.onLine, loaded:{a:false,c:false,e:false} };
+const S = { user:undefined, tab:'home', month:todayStr().slice(0,7), accts:[], cats:[], entries:[], budgets:[], bs:null, f:null, sheet:null, hf:{kind:'all',cat:'All',day:''}, err:'', online:navigator.onLine, loaded:{a:false,c:false,e:false,b:false} };
 let db, auth, unsubs = [];
 
 const acct = k => S.accts.find(a => a.id === k);
@@ -162,7 +166,7 @@ getRedirectResult(auth).catch(e => { S.err = 'Sign-in problem (' + (e.code||'err
 onAuthStateChanged(auth, async user => {
   unsubs.forEach(u => u()); unsubs = [];
   S.user = user || null; S.err = '';
-  S.accts = []; S.cats = []; S.entries = []; S.loaded = {a:false,c:false,e:false};
+  S.accts = []; S.cats = []; S.entries = []; S.budgets = []; S.loaded = {a:false,c:false,e:false,b:false};
   render();
   if (!user) return;
   try {
@@ -185,6 +189,9 @@ onAuthStateChanged(auth, async user => {
   unsubs.push(onSnapshot(query(collection(db,'entries'), orderBy('date','desc')), snap => {
     S.entries = snap.docs.map(d => ({ id:d.id, ...d.data() })).sort((a,b) => a.date===b.date ? atMs(b)-atMs(a) : (a.date<b.date?1:-1)); S.loaded.e = true; render();
   }, onErr));
+  unsubs.push(onSnapshot(collection(db,'budgets'), snap => {
+    S.budgets = snap.docs.map(d => ({ id:d.id, ...d.data() })); S.loaded.b = true; render();
+  }, onErr));
 });
 const atMs = e => (e.at && e.at.toMillis) ? e.at.toMillis() : Date.now() + 1e9;
 
@@ -199,9 +206,9 @@ function render(){
   if (!S.user) { root.innerHTML = signInView(); return; }
   let body;
   if (S.err) body = '<div class="err">'+esc(S.err)+'</div><button class="btn" data-a="signout">Sign out</button>';
-  else if (!(S.loaded.a && S.loaded.c && S.loaded.e)) body = '<p class="muted">Loading your data…</p>';
-  else body = S.tab==='home' ? homeView() : S.tab==='hist' ? histView() : S.tab==='acct' ? acctView() : moreView();
-  const titles = {home:'Home',hist:'History',acct:'Accounts',more:'More'};
+  else if (!(S.loaded.a && S.loaded.c && S.loaded.e && S.loaded.b)) body = '<p class="muted">Loading your data…</p>';
+  else body = S.tab==='home' ? homeView() : S.tab==='hist' ? histView() : S.tab==='acct' ? acctView() : S.tab==='bud' ? budView() : moreView();
+  const titles = {home:'Home',hist:'History',bud:'Budgets',acct:'Accounts',more:'More'};
   root.innerHTML =
     (S.online ? '' : '<div class="offline">Offline. Entries will sync when you are back online.</div>') +
     '<div class="hdr"><h1>'+titles[S.tab]+'</h1><span class="pill">'+esc(whoIs(S.user.email))+'</span></div>' +
@@ -209,7 +216,7 @@ function render(){
     '<div class="tabs">'+
       tabBtn('home','Home')+tabBtn('hist','History')+
       '<button class="fab" data-a="add" aria-label="Add an entry">+</button>'+
-      tabBtn('acct','Accounts')+tabBtn('more','More')+
+      tabBtn('bud','Budgets')+tabBtn('acct','Accounts')+tabBtn('more','More')+
     '</div>' + (S.sheet ? sheetView() : '');
   const sc = root.querySelector('.scr'); if (sc) sc.scrollTop = top;
 }
@@ -240,6 +247,13 @@ function homeView(){
     h += '<div class="sec" style="margin-top:6px">'+esc(ma.nick)+' <small>'+monthName(m)+'</small></div><div class="tiles" style="grid-template-columns:1fr 1fr 1fr"><div class="tile"><div class="k">Received</div><div class="v" style="font-size:17px">'+inr(recv)+'</div></div><div class="tile"><div class="k">Expenses</div><div class="v" style="font-size:17px">'+inr(out)+'</div></div><div class="tile"><div class="k">Balance now</div><div class="v" style="font-size:17px">'+inr(balance(ma))+'</div></div></div>';
   }
   if (ha) h += '<div class="tiles" style="margin-top:10px"><div class="tile" style="grid-column:1/3"><div class="k">Cash in hand (salary account) · balance now</div><div class="v">'+inr(balance(ha))+'</div></div></div>';
+  const bl = budgetLines(m).filter(l => l.eff), over = bl.filter(l => l.spent > l.eff.amount).sort((a,b) => (b.spent-b.eff.amount) - (a.spent-a.eff.amount));
+  h += '<div class="sec">Over budget <small>'+monthName(m)+'</small></div>';
+  if (!bl.length) h += '<div class="card muted small">No budgets set yet. Open Budgets to set them.</div>';
+  else if (!over.length) h += '<div class="card muted small">No lines over budget. Well done.</div>';
+  else over.slice(0,5).forEach(l => { h += '<div class="row"><div class="top"><span class="nm">'+esc(l.c.name)+(l.s ? ' \u00B7 '+esc(l.s) : '')+'</span><span class="amt" style="color:var(--bad)">+'+inr(l.spent-l.eff.amount)+'</span></div><div class="small muted">'+inr(l.spent)+' of '+inr(l.eff.amount)+' \u00B7 '+(l.eff.period==='Y'?'Yearly':'Monthly')+'</div></div>'; });
+  if (over.length > 5) h += '<div class="small muted">and '+(over.length-5)+' more</div>';
+  h += '<button class="btn" data-a="tab" data-t="bud">Open every budget line</button>';
   h += '<div class="sec">Where it went <small>'+monthName(m)+'</small></div>';
   if (!rows.length) h += '<div class="card muted small">No expenses in this month yet. Tap the + button to add one.</div>';
   rows.forEach(([cid,v]) => { const c = cat(cid); h += '<div class="row"><div class="top"><span class="nm">'+esc(c?c.name:cid)+'</span><span class="amt">'+inr(v)+'</span></div><div class="bar"><i style="width:'+Math.max(2,v/mx*100)+'%"></i></div></div>'; });
@@ -247,7 +261,7 @@ function homeView(){
   const rec = live().slice(0,5);
   if (!rec.length) h += '<div class="card muted small">Nothing entered yet.</div>';
   rec.forEach(e => { h += entryRow(e, true); });
-  h += '<div class="card small muted" style="margin-top:12px">Budgets and reports come in the next stage. For now this trial records your real expenses and income.</div>';
+  h += '<div class="card small muted" style="margin-top:12px">Yearly reports and receipt photos come in the next stages.</div>';
   return h;
 }
 function monthNav(picker){
@@ -284,14 +298,64 @@ function histView(){
   return h;
 }
 
+
+/* ---------- budgets ---------- */
+const fyStart = m => { const [y,mo] = m.split('-').map(Number); return (mo>=4 ? y : y-1) + '-04'; };
+const verAt = b => (b.at && b.at.toMillis) ? b.at.toMillis() : Date.now() + 1e9;
+function lineVersions(c, s){
+  return S.budgets.filter(b => b.cat === c && (b.sub||'') === s).sort((a,b) => a.from === b.from ? verAt(a)-verAt(b) : (a.from < b.from ? -1 : 1));
+}
+function effective(c, s, m){ let r = null; for (const v of lineVersions(c,s)) if (v.from <= m) r = v; return r && r.amount > 0 ? r : null; }
+function spentFor(c, s, period, m){
+  const lo = period === 'Y' ? fyStart(m) + '-01' : m + '-01', hi = m + '-31';
+  return live().filter(e => e.kind==='expense' && e.cat === c && (s === '' || e.sub === s) && e.date >= lo && e.date <= hi).reduce((t,e) => t+e.amt, 0);
+}
+function linesOf(c){ return (c.bmode||'sub') === 'whole' ? [''] : [...c.subs].sort(cmp); }
+function budgetLines(m){
+  const out = [];
+  [...S.cats].sort((a,b) => cmp(a.name,b.name)).forEach(c => linesOf(c).forEach(s => {
+    const eff = effective(c.id, s, m), spent = spentFor(c.id, s, eff ? eff.period : 'M', m);
+    out.push({ c, s, eff, spent });
+  }));
+  return out;
+}
+function statusLine(spent, amt, tag){
+  const left = amt - spent, pct = Math.round(spent/amt*100), r = '<span class="muted num">'+pct+'% \u00B7 '+tag+'</span>';
+  if (left < 0) return '<div class="stt"><span class="over">Over by '+inr(-left)+'</span>'+r+'</div>';
+  if (spent/amt >= 0.85) return '<div class="stt"><span class="warn">'+inr(left)+' left</span>'+r+'</div>';
+  return '<div class="stt"><span class="ok">'+inr(left)+' left</span>'+r+'</div>';
+}
+function barHtml(spent, amt){
+  const r = amt ? spent/amt : 0, cls = spent > amt ? 'over' : (r >= 0.85 ? 'warn' : '');
+  return '<div class="bar"><i class="'+cls+'" style="width:'+Math.min(100, Math.max(2, r*100))+'%"></i></div>';
+}
+function budView(){
+  const m = S.month, lines = budgetLines(m);
+  const withB = lines.filter(l => l.eff), mon = withB.filter(l => l.eff.period === 'M');
+  const tb = mon.reduce((t,l) => t + l.eff.amount, 0), ts = mon.reduce((t,l) => t + l.spent, 0), n = withB.filter(l => l.spent > l.eff.amount).length;
+  let h = monthNav(false) + '<div class="tiles"><div class="tile"><div class="k">Monthly budgets</div><div class="v" style="font-size:17px">'+inr(tb)+'</div><div class="small muted">spent '+inr(ts)+'</div></div><div class="tile"><div class="k">Lines over budget</div><div class="v">'+n+'</div><div class="small muted">of '+withB.length+' with a budget</div></div></div>';
+  h += '<div class="small muted" style="margin:8px 0 0">Tap a line to set or change its budget. Yearly lines count April to March, up to the month shown.</div>';
+  [...S.cats].sort((a,b) => cmp(a.name,b.name)).forEach(c => {
+    const whole = (c.bmode||'sub') === 'whole';
+    h += '<div class="sec">'+esc(c.name)+' <small><button class="lnk" data-a="bmode" data-id="'+esc(c.id)+'">'+(whole ? 'Whole category' : 'By subcategory')+' \u270E</button></small></div>';
+    lines.filter(l => l.c.id === c.id).forEach(l => {
+      const nm = l.s || 'Whole category';
+      if (l.eff) h += '<button class="row" data-a="bedit" data-c="'+esc(c.id)+'" data-s="'+esc(l.s)+'"><div class="top"><span class="nm">'+esc(nm)+'</span><span class="amt">'+inr(l.spent)+' of '+inr(l.eff.amount)+'</span></div>'+barHtml(l.spent, l.eff.amount)+statusLine(l.spent, l.eff.amount, l.eff.period==='Y'?'Yearly':'Monthly')+'</button>';
+      else h += '<button class="row" data-a="bedit" data-c="'+esc(c.id)+'" data-s="'+esc(l.s)+'"><div class="top"><span class="nm">'+esc(nm)+'</span><span class="amt muted">Set a budget</span></div><div class="small muted">No budget yet \u00B7 spent '+inr(l.spent)+' this month</div></button>';
+    });
+  });
+  return h;
+}
+
 function acctView(){
   const held = S.accts.filter(a => !isCard(a)).reduce((s,a) => s+balance(a), 0);
   const owed = S.accts.filter(isCard).reduce((s,a) => s+balance(a), 0);
   let h = '<div class="tiles"><div class="tile"><div class="k">Money held</div><div class="v">'+inr(held)+'</div></div><div class="tile"><div class="k">Credit card owed</div><div class="v">'+inr(owed)+'</div></div></div>';
-  h += '<div class="sec">All accounts <small>tap to set the opening balance</small></div>';
+  h += '<div class="sec">All accounts <small>tap to rename or set the opening balance</small></div>';
   [...S.accts].sort((a,b) => cmp(a.nick,b.nick)).forEach(a => {
     h += '<button class="row" data-a="acctopen" data-id="'+esc(a.id)+'"><div class="top"><span class="nm">'+esc(a.nick)+'</span><span class="amt">'+(isCard(a)?'owed ':'')+inr(balance(a))+'</span></div><div class="small muted">'+esc(a.owner)+' · '+esc(a.type)+' · opening '+inr(a.open||0)+'</div></button>';
   });
+  h += '<button class="btn" data-a="newacctopen">Add an account</button>';
   return h;
 }
 
@@ -319,8 +383,34 @@ function sheetView(){
   else if (sh.t === 'acct') {
     const a = acct(sh.id);
     b = '<h2>'+esc(a.nick)+'</h2><div class="small muted">'+esc(a.owner)+' · '+esc(a.type)+'</div>'+
+      '<div class="lbl">Name</div><input type="text" id="fAName" maxlength="40" value="'+esc(a.nick)+'" autocomplete="off">'+
       '<div class="lbl">'+(isCard(a)?'Amount owed at the start (₹)':'Opening balance (₹)')+'</div><input type="text" inputmode="decimal" class="big" id="fOpen" value="'+esc(a.open||0)+'">'+
       '<button class="btn primary" data-a="saveopen">Save</button><button class="btn" data-a="close">Cancel</button>';
+  }
+  else if (sh.t === 'bud') {
+    const c = cat(sh.cat), bs = S.bs, vers = lineVersions(sh.cat, sh.sub).slice().reverse();
+    b = '<h2>'+esc(c.name)+(sh.sub ? ' \u00B7 '+esc(sh.sub) : '')+'</h2><div class="small muted">'+(sh.sub ? 'Subcategory budget' : 'Whole category budget')+'</div>'+
+      '<div class="lbl">Budget amount (\u20B9). Use 0 for no budget</div><input type="text" inputmode="decimal" class="big" id="fBAmt" value="'+esc(bs.amt)+'" placeholder="0" autocomplete="off">'+
+      '<div class="seg" style="grid-template-columns:1fr 1fr"><button data-a="bper" data-p="M" class="'+(bs.period==='M'?'on':'')+'">Monthly</button><button data-a="bper" data-p="Y" class="'+(bs.period==='Y'?'on':'')+'">Yearly (Apr to Mar)</button></div>'+
+      '<div class="lbl">Applies from</div><input type="month" id="fBFrom" value="'+esc(bs.from)+'">'+
+      '<div class="small muted" style="margin-top:6px">Earlier months keep their old amount.</div>'+
+      (bs.err ? '<div class="err">'+esc(bs.err)+'</div>' : '')+
+      '<button class="btn primary" data-a="bsave">Save budget</button><button class="btn" data-a="close">Cancel</button>'+
+      (vers.length ? '<div class="lbl" style="margin-top:16px">History</div>'+vers.map(v => '<div class="small muted">From '+monthName(v.from)+': '+(v.amount > 0 ? inr(v.amount)+' '+(v.period==='Y'?'yearly':'monthly') : 'no budget')+'</div>').join('') : '');
+  }
+  else if (sh.t === 'bmode') {
+    const c = cat(sh.id), whole = (c.bmode||'sub') === 'whole';
+    b = '<h2>'+esc(c.name)+'</h2><p class="small muted">Budget the whole category as one number, or each subcategory separately. Switching only hides the other set. Amounts you entered are kept.</p>'+
+      '<div class="seg" style="grid-template-columns:1fr 1fr"><button data-a="setmode" data-m="whole" data-id="'+esc(c.id)+'" class="'+(whole?'on':'')+'">Whole category</button><button data-a="setmode" data-m="sub" data-id="'+esc(c.id)+'" class="'+(!whole?'on':'')+'">By subcategory</button></div>'+
+      '<button class="btn" data-a="close">Close</button>';
+  }
+  else if (sh.t === 'newacct') {
+    b = '<h2>Add an account</h2><div class="lbl">Name</div><input type="text" id="fAN" maxlength="40" autocomplete="off" placeholder="For example, Anand HDFC">'+
+      '<div class="lbl">Owner</div><select id="fAO">'+opts([['Anand','Anand'],['Monika','Monika'],['Household','Household']], 'Household')+'</select>'+
+      '<div class="lbl">Type</div><select id="fAT">'+opts(['Cash','Savings account','Current account','Savings scheme','Credit card','Lent out'].map(x => [x,x]), 'Savings account')+'</select>'+
+      '<div class="lbl">Opening balance (\u20B9). For a credit card, the amount owed</div><input type="text" inputmode="decimal" class="big" id="fAB" value="0">'+
+      (sh.err ? '<div class="err">'+esc(sh.err)+'</div>' : '')+
+      '<button class="btn primary" data-a="savenewacct">Add account</button><button class="btn" data-a="close">Cancel</button>';
   }
   else if (sh.t === 'addsub') {
     const cats = [...S.cats].sort((a,b) => cmp(a.name,b.name));
@@ -337,7 +427,8 @@ function sheetView(){
       '<button class="btn primary" data-a="savecat">Add</button><button class="btn" data-a="close">Cancel</button>';
   }
   else if (sh.t === 'clear') {
-    b = '<h2>Clear all entries?</h2><p>This permanently deletes all <b>'+S.entries.length+'</b> income, expense and transfer entries for both of you. Accounts and opening balances stay.</p>'+
+    b = '<h2>Clear all entries?</h2><p>This permanently deletes all <b>'+S.entries.length+'</b> income, expense and transfer entries for both of you. Accounts stay, and budgets stay.</p>'+
+      '<label style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="fRes" checked style="width:22px;height:22px"> <span>Also reset every account\u2019s opening balance to \u20B90</span></label>'+
       '<div class="lbl">Type CLEAR to confirm</div><input type="text" id="fClear" autocomplete="off" autocapitalize="characters">'+
       '<button class="btn danger" data-a="doclear" id="btnClear" disabled>Delete all entries</button><button class="btn" data-a="close">Cancel</button>';
   }
@@ -390,6 +481,11 @@ function cap(){
   if (g('fFrom') !== undefined) f.from = g('fFrom');
   if (g('fTo') !== undefined) f.to = g('fTo');
 }
+function capB(){
+  const bs = S.bs; if (!bs) return;
+  if ($('fBAmt')) bs.amt = $('fBAmt').value;
+  if ($('fBFrom')) bs.from = $('fBFrom').value;
+}
 const parseAmt = v => { const n = Number(String(v).replace(/[,\s₹]/g,'')); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
 
 function toast(msg, undo){
@@ -439,10 +535,44 @@ const A = {
     S.sheet = null; S.f = null; render();
     toast('Entry deleted.', () => updateDoc(doc(db,'entries',id), { del:false }).catch(fail));
   },
+  newacctopen(){ S.sheet = {t:'newacct'}; render(); },
+  savenewacct(){
+    const nick = $('fAN').value.trim().replace(/\s+/g,' '), owner = $('fAO').value, type = $('fAT').value, open = parseAmt($('fAB').value); let err = '';
+    if (!nick) err = 'Type a name for the account.';
+    else if (S.accts.some(a => a.nick.toLowerCase() === nick.toLowerCase())) err = 'An account with that name already exists.';
+    else if (isNaN(open)) err = 'Enter the opening balance as a number.';
+    if (err) { S.sheet.err = err; render(); $('fAN').value = nick; $('fAB').value = $('fAB').value; return; }
+    const id = 'a' + Date.now().toString(36);
+    setDoc(doc(db,'accounts',id), { nick, owner, type, open, order: Math.max(0, ...S.accts.map(a => a.order||0)) + 1 }).catch(fail);
+    S.sheet = null; render(); toast('Account added.');
+  },
+  bedit(d){
+    const m = S.month, eff = effective(d.c, d.s, m), vers = lineVersions(d.c, d.s), last = vers.length ? vers[vers.length-1] : null;
+    S.bs = { amt: eff ? String(eff.amount) : '', period: eff ? eff.period : (last ? last.period : 'M'), from: m, err:'' };
+    S.sheet = {t:'bud', cat:d.c, sub:d.s}; render();
+  },
+  bper(d){ capB(); S.bs.period = d.p; render(); },
+  bsave(){
+    capB(); const bs = S.bs, sh = S.sheet, amt = parseAmt(bs.amt);
+    let err = '';
+    if (isNaN(amt) || amt < 0) err = 'Enter the amount as a number, or 0 for no budget.';
+    else if (!/^\d{4}-\d{2}$/.test(bs.from)) err = 'Choose the month it applies from.';
+    if (err) { bs.err = err; render(); return; }
+    const same = S.budgets.find(b => b.cat === sh.cat && (b.sub||'') === sh.sub && b.from === bs.from), by = S.user.email;
+    if (same) updateDoc(doc(db,'budgets',same.id), { amount:amt, period:bs.period, edited:by, upd:serverTimestamp() }).catch(fail);
+    else addDoc(collection(db,'budgets'), { cat:sh.cat, sub:sh.sub, period:bs.period, amount:amt, from:bs.from, by, at:serverTimestamp() }).catch(fail);
+    S.sheet = null; S.bs = null; render(); toast('Budget saved.');
+  },
+  bmode(d){ S.sheet = {t:'bmode', id:d.id}; render(); },
+  setmode(d){ updateDoc(doc(db,'categories',d.id), { bmode:d.m }).catch(fail); S.sheet = null; render(); toast('Budget style changed.'); },
   acctopen(d){ S.sheet = {t:'acct', id:d.id}; render(); },
   saveopen(){
     const v = parseAmt($('fOpen').value); if (isNaN(v)) { toast('Enter a number.'); return; }
-    updateDoc(doc(db,'accounts',S.sheet.id), { open:v }).catch(fail); S.sheet = null; render(); toast('Opening balance saved.');
+    const nm = $('fAName').value.trim().replace(/\s+/g,' '), id = S.sheet.id, patch = { open:v };
+    if (!nm) { toast('The name cannot be empty.'); return; }
+    if (S.accts.some(a => a.id !== id && a.nick.toLowerCase() === nm.toLowerCase())) { toast('Another account already has that name.'); return; }
+    patch.nick = nm;
+    updateDoc(doc(db,'accounts',id), patch).catch(fail); S.sheet = null; render(); toast('Account saved.');
   },
   addsubopen(){ S.sheet = {t:'addsub'}; render(); },
   addcatopen(){ S.sheet = {t:'addcat'}; render(); },
@@ -464,8 +594,11 @@ const A = {
   },
   clearopen(){ S.sheet = {t:'clear'}; render(); },
   async doclear(){
-    const ids = S.entries.map(e => e.id); S.sheet = null; render(); toast('Clearing…');
-    try { for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i,i+400).forEach(id => b.delete(doc(db,'entries',id))); await b.commit(); } toast('All entries cleared.'); }
+    const ids = S.entries.map(e => e.id), reset = $('fRes') ? $('fRes').checked : false, aids = S.accts.map(a => a.id); S.sheet = null; render(); toast('Clearing…');
+    try {
+      for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i,i+400).forEach(id => b.delete(doc(db,'entries',id))); await b.commit(); }
+      if (reset) { const b = writeBatch(db); aids.forEach(id => b.update(doc(db,'accounts',id), { open:0 })); await b.commit(); }
+      toast(reset ? 'All entries cleared and opening balances reset.' : 'All entries cleared.'); }
     catch (e) { fail(e); }
   },
   async popup(){ S.err = ''; try { await signInWithPopup(auth, provider); } catch (e) { S.err = 'Sign-in problem (' + (e.code||'error') + '): ' + e.message; render(); } },
