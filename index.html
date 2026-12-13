@@ -347,6 +347,28 @@ function budView(){
   return h;
 }
 
+
+/* ---------- rename and remove ---------- */
+const entriesUsing = (c, s) => S.entries.filter(e => e.cat === c && (s === undefined || e.sub === s));
+function subEditBlock(c, s){
+  const n = entriesUsing(c, s).length, ct = cat(c), only = ct.subs.length <= 1, err = S.sheet.err2;
+  return '<div class="lbl" style="margin-top:18px">Rename this subcategory</div><input type="text" id="fSN" maxlength="40" value="'+esc(s)+'" autocomplete="off">'+
+    (err ? '<div class="err">'+esc(err)+'</div>' : '')+
+    '<button class="btn" data-a="renamesub">Rename subcategory</button>'+
+    '<div class="small muted" style="margin-top:6px">Existing entries and budgets follow the new name.</div>'+
+    (n ? '<div class="small muted" style="margin-top:10px">Used by '+n+' entries, so it cannot be removed.</div>' : only ? '<div class="small muted" style="margin-top:10px">A category needs at least one subcategory.</div>' : '<button class="btn danger" data-a="removesub">Remove this subcategory</button>');
+}
+function catEditBlock(c, err){
+  const n = entriesUsing(c.id).length;
+  return '<div class="lbl" style="margin-top:18px">Rename this category</div><input type="text" id="fCN" maxlength="40" value="'+esc(c.name)+'" autocomplete="off">'+
+    (err ? '<div class="err">'+esc(err)+'</div>' : '')+
+    '<button class="btn" data-a="renamecat">Rename category</button>'+
+    (n ? '<div class="small muted" style="margin-top:10px">Used by '+n+' entries, so it cannot be removed.</div>' : '<button class="btn danger" data-a="removecat">Remove this category</button>');
+}
+async function commitBatches(ops){
+  for (let i = 0; i < ops.length; i += 400) { const b = writeBatch(db); ops.slice(i,i+400).forEach(f => f(b)); await b.commit(); }
+}
+
 function acctView(){
   const held = S.accts.filter(a => !isCard(a)).reduce((s,a) => s+balance(a), 0);
   const owed = S.accts.filter(isCard).reduce((s,a) => s+balance(a), 0);
@@ -396,12 +418,14 @@ function sheetView(){
       '<div class="small muted" style="margin-top:6px">Earlier months keep their old amount.</div>'+
       (bs.err ? '<div class="err">'+esc(bs.err)+'</div>' : '')+
       '<button class="btn primary" data-a="bsave">Save budget</button><button class="btn" data-a="close">Cancel</button>'+
-      (vers.length ? '<div class="lbl" style="margin-top:16px">History</div>'+vers.map(v => '<div class="small muted">From '+monthName(v.from)+': '+(v.amount > 0 ? inr(v.amount)+' '+(v.period==='Y'?'yearly':'monthly') : 'no budget')+'</div>').join('') : '');
+      (vers.length ? '<div class="lbl" style="margin-top:16px">History</div>'+vers.map(v => '<div class="small muted">From '+monthName(v.from)+': '+(v.amount > 0 ? inr(v.amount)+' '+(v.period==='Y'?'yearly':'monthly') : 'no budget')+'</div>').join('') : '')+
+      (sh.sub ? subEditBlock(sh.cat, sh.sub) : '');
   }
   else if (sh.t === 'bmode') {
     const c = cat(sh.id), whole = (c.bmode||'sub') === 'whole';
     b = '<h2>'+esc(c.name)+'</h2><p class="small muted">Budget the whole category as one number, or each subcategory separately. Switching only hides the other set. Amounts you entered are kept.</p>'+
       '<div class="seg" style="grid-template-columns:1fr 1fr"><button data-a="setmode" data-m="whole" data-id="'+esc(c.id)+'" class="'+(whole?'on':'')+'">Whole category</button><button data-a="setmode" data-m="sub" data-id="'+esc(c.id)+'" class="'+(!whole?'on':'')+'">By subcategory</button></div>'+
+      catEditBlock(c, sh.err) +
       '<button class="btn" data-a="close">Close</button>';
   }
   else if (sh.t === 'newacct') {
@@ -562,6 +586,43 @@ const A = {
     if (same) updateDoc(doc(db,'budgets',same.id), { amount:amt, period:bs.period, edited:by, upd:serverTimestamp() }).catch(fail);
     else addDoc(collection(db,'budgets'), { cat:sh.cat, sub:sh.sub, period:bs.period, amount:amt, from:bs.from, by, at:serverTimestamp() }).catch(fail);
     S.sheet = null; S.bs = null; render(); toast('Budget saved.');
+  },
+  renamecat(){
+    const c = cat(S.sheet.id), nm = $('fCN').value.trim().replace(/\s+/g,' ');
+    let err = '';
+    if (!nm) err = 'The name cannot be empty.';
+    else if (S.cats.some(x => x.id !== c.id && x.name.toLowerCase() === nm.toLowerCase())) err = 'Another category already has that name.';
+    if (err) { S.sheet.err = err; render(); $('fCN').value = nm; return; }
+    updateDoc(doc(db,'categories',c.id), { name:nm }).catch(fail); S.sheet = null; render(); toast('Category renamed.');
+  },
+  async renamesub(){
+    capB(); const sh = S.sheet, c = cat(sh.cat), old = sh.sub, nm = $('fSN').value.trim().replace(/\s+/g,' ');
+    let err = '';
+    if (!nm) err = 'The name cannot be empty.';
+    else if (c.subs.some(x => x !== old && x.toLowerCase() === nm.toLowerCase())) err = 'Another subcategory here already has that name.';
+    if (err) { sh.err2 = err; render(); $('fSN').value = nm; return; }
+    if (nm === old) { S.sheet = null; S.bs = null; render(); return; }
+    const subs = c.subs.map(x => x === old ? nm : x);
+    const ops = [ b => b.update(doc(db,'categories',c.id), { subs }) ];
+    S.entries.filter(e => e.cat === c.id && e.sub === old).forEach(e => ops.push(b => b.update(doc(db,'entries',e.id), { sub:nm })));
+    S.budgets.filter(x => x.cat === c.id && (x.sub||'') === old).forEach(x => ops.push(b => b.update(doc(db,'budgets',x.id), { sub:nm })));
+    S.sheet = null; S.bs = null; render(); toast('Renaming…');
+    try { await commitBatches(ops); toast('Subcategory renamed.'); } catch (e) { fail(e); }
+  },
+  async removesub(){
+    const sh = S.sheet, c = cat(sh.cat), old = sh.sub;
+    if (entriesUsing(c.id, old).length || c.subs.length <= 1) return;
+    const ops = [ b => b.update(doc(db,'categories',c.id), { subs: c.subs.filter(x => x !== old) }) ];
+    S.budgets.filter(x => x.cat === c.id && (x.sub||'') === old).forEach(x => ops.push(b => b.delete(doc(db,'budgets',x.id))));
+    S.sheet = null; S.bs = null; render();
+    try { await commitBatches(ops); toast('Subcategory removed.'); } catch (e) { fail(e); }
+  },
+  async removecat(){
+    const c = cat(S.sheet.id); if (!c || entriesUsing(c.id).length) return;
+    const ops = [ b => b.delete(doc(db,'categories',c.id)) ];
+    S.budgets.filter(x => x.cat === c.id).forEach(x => ops.push(b => b.delete(doc(db,'budgets',x.id))));
+    S.sheet = null; render();
+    try { await commitBatches(ops); toast('Category removed.'); } catch (e) { fail(e); }
   },
   bmode(d){ S.sheet = {t:'bmode', id:d.id}; render(); },
   setmode(d){ updateDoc(doc(db,'categories',d.id), { bmode:d.m }).catch(fail); S.sheet = null; render(); toast('Budget style changed.'); },
