@@ -42,6 +42,9 @@ button{cursor:pointer}
 .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .bar i.warn{background:var(--warn)}.bar i.over{background:var(--bad)}
+.rimg{width:100%;max-height:340px;object-fit:contain;border-radius:12px;margin-top:8px;background:var(--paper)}
+.filebtn{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .lnk{border:0;background:none;color:var(--accent);font-weight:700;font-size:12px;padding:2px 0}
 .stt{display:flex;justify-content:space-between;font-size:13px;margin-top:4px}
 .stt .ok{color:var(--ok);font-weight:700}.stt .warn{color:var(--warn);font-weight:700}.stt .over{color:var(--bad);font-weight:700}
@@ -132,7 +135,7 @@ const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
 const cmp = (a,b) => String(a).localeCompare(String(b));
 
 /* ---------- state ---------- */
-const S = { user:undefined, tab:'home', month:todayStr().slice(0,7), accts:[], cats:[], entries:[], budgets:[], bs:null, f:null, sheet:null, hf:{kind:'all',cat:'All',day:''}, err:'', online:navigator.onLine, loaded:{a:false,c:false,e:false,b:false} };
+const S = { asOn:'', stmt:null, user:undefined, tab:'home', month:todayStr().slice(0,7), accts:[], cats:[], entries:[], budgets:[], bs:null, f:null, sheet:null, hf:{kind:'all',cat:'All',day:'',who:'All'}, err:'', online:navigator.onLine, loaded:{a:false,c:false,e:false,b:false} };
 let db, auth, unsubs = [];
 
 const acct = k => S.accts.find(a => a.id === k);
@@ -140,9 +143,10 @@ const acctName = k => (acct(k)||{}).nick || k || '';
 const cat = id => S.cats.find(c => c.id === id);
 const live = () => S.entries.filter(e => !e.del);
 
-function delta(key){
+function delta(key, upto){
   let d = 0;
   for (const e of live()) {
+    if (upto && e.date > upto) continue;
     if (e.kind==='expense' && e.acct===key) d -= e.amt;
     else if (e.kind==='income' && e.acct===key) d += e.amt;
     else if (e.kind==='transfer') { if (e.to===key) d += e.amt; if (e.from===key) d -= e.amt; }
@@ -150,7 +154,7 @@ function delta(key){
   return d;
 }
 const isCard = a => a.type === 'Credit card';
-const balance = a => isCard(a) ? (a.open||0) - delta(a.id) : (a.open||0) + delta(a.id);
+const balance = (a, upto) => isCard(a) ? (a.open||0) - delta(a.id, upto) : (a.open||0) + delta(a.id, upto);
 
 /* ---------- Firebase start ---------- */
 const app0 = initializeApp(firebaseConfig);
@@ -275,16 +279,17 @@ function entryRow(e, showDate){
   else if (e.kind==='income') { t = e.src || 'Income'; sub = 'into ' + acctName(e.acct); cls = 'pos'; sign = '+'; }
   else { t = 'Transfer'; sub = acctName(e.from) + ' → ' + acctName(e.to); }
   sub += ' · ' + whoIs(e.by) + (showDate ? ' · ' + dayLabel(e.date) : '') + (e.note ? ' · ' + e.note : '');
-  return '<button class="row" data-a="edit" data-id="'+esc(e.id)+'"><div class="top"><span class="nm">'+esc(t)+'</span><span class="amt '+cls+'">'+sign+inr(e.amt)+'</span></div><div class="small muted">'+esc(sub)+'</div></button>';
+  return '<button class="row" data-a="edit" data-id="'+esc(e.id)+'"><div class="top"><span class="nm">'+esc(t)+(e.rcpt ? ' &#128206;' : '')+'</span><span class="amt '+cls+'">'+sign+inr(e.amt)+'</span></div><div class="small muted">'+esc(sub)+'</div></button>';
 }
 
 function histView(){
   let es = S.hf.day ? live().filter(e => e.date === S.hf.day) : monthEntries(S.month);
   if (S.hf.kind !== 'all') es = es.filter(e => e.kind === S.hf.kind);
   if (S.hf.cat !== 'All') es = es.filter(e => e.kind==='expense' && e.cat === S.hf.cat);
+  if (S.hf.who !== 'All') es = es.filter(e => whoIs(e.by) === S.hf.who);
   const cats = [...S.cats].sort((a,b) => cmp(a.name,b.name));
   let h = monthNav(true) + '<div class="flt"><select data-ch="hkind" aria-label="Type"><option value="all"'+(S.hf.kind==='all'?' selected':'')+'>All types</option><option value="expense"'+(S.hf.kind==='expense'?' selected':'')+'>Expenses</option><option value="income"'+(S.hf.kind==='income'?' selected':'')+'>Income</option><option value="transfer"'+(S.hf.kind==='transfer'?' selected':'')+'>Transfers</option></select>'+
-    '<select data-ch="hcat" aria-label="Category"><option value="All">All categories</option>'+cats.map(c => '<option value="'+esc(c.id)+'"'+(S.hf.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>'+
+    '<select data-ch="hcat" aria-label="Category"><option value="All">All categories</option>'+cats.map(c => '<option value="'+esc(c.id)+'"'+(S.hf.cat===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select><select data-ch="hwho" aria-label="Person" style="grid-column:1/3"><option value="All"'+(S.hf.who==='All'?' selected':'')+'>Anand and Monika</option><option value="Anand"'+(S.hf.who==='Anand'?' selected':'')+'>Entered by Anand</option><option value="Monika"'+(S.hf.who==='Monika'?' selected':'')+'>Entered by Monika</option></select></div>'+
     '<div class="lbl" style="margin-top:6px">Show one day only</div><div style="display:flex;gap:8px"><input type="date" data-ch="hday" aria-label="Day" value="'+esc(S.hf.day)+'">'+(S.hf.day ? '<button class="btn sm" data-a="clearday" style="margin-top:0">Clear</button>' : '')+'</div>';
   const sp = es.filter(e => e.kind==='expense').reduce((s,e) => s+e.amt, 0), ic = es.filter(e => e.kind==='income').reduce((s,e) => s+e.amt, 0);
   h += '<div class="small muted" style="margin:8px 0 0">'+(S.hf.day ? dayLabel(S.hf.day) : monthName(S.month))+': spent <b>'+inr(sp)+'</b> · income <b>'+inr(ic)+'</b> · '+es.length+' entries</div>';
@@ -348,6 +353,22 @@ function budView(){
 }
 
 
+
+const nrm = s => s.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(es|s)$/,'');
+function within1(a, b){
+  if (a === b) return true; if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; } }
+  return d + (a.length - i) + (b.length - j) <= 1;
+}
+function nearCheck(sh, name, list, except, key){
+  const n = nrm(name); let hit = null;
+  for (const x of list) { if (x === except) continue; const m = nrm(x); if (m === n || (n.length >= 5 && within1(n, m))) { hit = x; break; } }
+  if (!hit || sh.okName === name.toLowerCase()) return false;
+  sh.okName = name.toLowerCase(); sh[key||'err'] = 'Similar to \u201C'+hit+'\u201D, which is already in the list. Tap the button again to continue anyway.';
+  return true;
+}
+
 /* ---------- rename and remove ---------- */
 const entriesUsing = (c, s) => S.entries.filter(e => e.cat === c && (s === undefined || e.sub === s));
 function subEditBlock(c, s){
@@ -369,30 +390,139 @@ async function commitBatches(ops){
   for (let i = 0; i < ops.length; i += 400) { const b = writeBatch(db); ops.slice(i,i+400).forEach(f => f(b)); await b.commit(); }
 }
 
+function prevDay(d){ const [y,m,dd] = d.split('-').map(Number); const x = new Date(y, m-1, dd-1); return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()); }
 function acctView(){
-  const held = S.accts.filter(a => !isCard(a)).reduce((s,a) => s+balance(a), 0);
-  const owed = S.accts.filter(isCard).reduce((s,a) => s+balance(a), 0);
-  let h = '<div class="tiles"><div class="tile"><div class="k">Money held</div><div class="v">'+inr(held)+'</div></div><div class="tile"><div class="k">Credit card owed</div><div class="v">'+inr(owed)+'</div></div></div>';
-  h += '<div class="sec">All accounts <small>tap to rename or set the opening balance</small></div>';
+  if (S.stmt) return stmtView();
+  const on = S.asOn || todayStr(), isToday = on === todayStr();
+  const held = S.accts.filter(a => !isCard(a)).reduce((s,a) => s+balance(a,on), 0);
+  const owed = S.accts.filter(isCard).reduce((s,a) => s+balance(a,on), 0);
+  let h = '<div class="lbl" style="margin-top:0">Balances as on</div><div style="display:flex;gap:8px"><input type="date" data-ch="ason" aria-label="Balances as on" value="'+esc(on)+'">'+(isToday ? '' : '<button class="btn sm" data-a="asontoday" style="margin-top:0">Today</button>')+'</div>';
+  h += '<div class="tiles" style="margin-top:10px"><div class="tile"><div class="k">Money held</div><div class="v">'+inr(held)+'</div></div><div class="tile"><div class="k">Credit card owed</div><div class="v">'+inr(owed)+'</div></div></div>';
+  h += '<div class="sec">All accounts <small>tap for statement, rename or opening balance</small></div>';
   [...S.accts].sort((a,b) => cmp(a.nick,b.nick)).forEach(a => {
-    h += '<button class="row" data-a="acctopen" data-id="'+esc(a.id)+'"><div class="top"><span class="nm">'+esc(a.nick)+'</span><span class="amt">'+(isCard(a)?'owed ':'')+inr(balance(a))+'</span></div><div class="small muted">'+esc(a.owner)+' · '+esc(a.type)+' · opening '+inr(a.open||0)+'</div></button>';
+    h += '<button class="row" data-a="acctopen" data-id="'+esc(a.id)+'"><div class="top"><span class="nm">'+esc(a.nick)+'</span><span class="amt">'+(isCard(a)?'owed ':'')+inr(balance(a,on))+'</span></div><div class="small muted">'+esc(a.owner)+' · '+esc(a.type)+' · opening '+inr(a.open||0)+'</div></button>';
   });
   h += '<button class="btn" data-a="newacctopen">Add an account</button>';
   return h;
 }
+function stmtView(){
+  const st = S.stmt, a = acct(st.id); if (!a) { S.stmt = null; return ''; }
+  const card = isCard(a);
+  const eff = e => { let d = 0; if (e.kind==='expense' && e.acct===a.id) d = -e.amt; else if (e.kind==='income' && e.acct===a.id) d = e.amt; else if (e.kind==='transfer') { if (e.to===a.id) d += e.amt; if (e.from===a.id) d -= e.amt; } return card ? -d : d; };
+  const rows = live().filter(e => e.date >= st.from && e.date <= st.to && eff(e) !== 0).sort((x,y) => x.date === y.date ? atMs(x)-atMs(y) : (x.date < y.date ? -1 : 1));
+  let run = balance(a, prevDay(st.from)), tin = 0, tout = 0;
+  let h = '<button class="btn sm" data-a="stmtclose" style="margin-top:0">\u2039 Back to accounts</button><div class="sec" style="margin-top:12px">'+esc(a.nick)+' <small>'+(card ? 'amount owed' : 'balance')+'</small></div>'+
+    '<div class="flt"><div><div class="lbl" style="margin-top:0">From</div><input type="date" data-ch="sfrom" value="'+esc(st.from)+'"></div><div><div class="lbl" style="margin-top:0">To</div><input type="date" data-ch="sto" value="'+esc(st.to)+'"></div></div>'+
+    '<div class="row" style="margin-top:10px"><div class="top"><span class="nm">Opening on '+dayLabel(st.from)+'</span><span class="amt">'+inr(run)+'</span></div></div>';
+  if (!rows.length) h += '<div class="card muted small">No movements in this period.</div>';
+  rows.forEach(e => {
+    const d = eff(e); run += d; if (d > 0) tin += d; else tout -= d;
+    let ti, su;
+    if (e.kind==='expense') { const c = cat(e.cat); ti = e.sub || (c ? c.name : 'Expense'); su = 'Expense'; }
+    else if (e.kind==='income') { ti = e.src || 'Income'; su = 'Income'; }
+    else { ti = e.to === a.id ? 'Transfer from '+acctName(e.from) : 'Transfer to '+acctName(e.to); su = 'Transfer'; }
+    h += '<div class="row"><div class="top"><span class="nm">'+esc(ti)+'</span><span class="amt '+(d>0?'pos':'neg')+'">'+(d>0?'+':'\u2212')+inr(Math.abs(d)).replace('\u2212','')+'</span></div><div class="top small muted"><span>'+dayLabel(e.date)+' \u00B7 '+su+' \u00B7 '+esc(whoIs(e.by))+(e.note ? ' \u00B7 '+esc(e.note) : '')+'</span><span class="num">'+inr(run)+'</span></div></div>';
+  });
+  h += '<div class="row" style="margin-top:10px"><div class="top"><span class="nm">Closing on '+dayLabel(st.to)+'</span><span class="amt">'+inr(run)+'</span></div><div class="small muted">In '+inr(tin)+' \u00B7 Out '+inr(tout)+'</div></div>';
+  return h;
+}
+
+
+/* ---------- Excel export (no outside library) ---------- */
+const CRCT = (() => { const tb = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tb[n] = c >>> 0; } return tb; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRCT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files){
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const u16 = (v, n) => v.setUint16(n[0], n[1], true);
+  files.forEach(f => {
+    const nm = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true);
+    lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nm, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true);
+    ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    cd.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + data.length;
+  });
+  let cdLen = 0; cd.forEach(p => { cdLen += p.length; });
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdLen, true); end.setUint32(16, off, true);
+  const all = [...parts, ...cd, new Uint8Array(end.buffer)]; let total = 0; all.forEach(p => { total += p.length; });
+  const out = new Uint8Array(total); let o = 0; all.forEach(p => { out.set(p, o); o += p.length; });
+  return out;
+}
+const xmlEsc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colName = i => { let s = ''; i++; while (i > 0) { const m = (i-1) % 26; s = String.fromCharCode(65+m) + s; i = Math.floor((i-1)/26); } return s; };
+function sheetXml(rows, widths){
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
+  x += '<cols>' + widths.map((w,i) => '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('') + '</cols><sheetData>';
+  rows.forEach((r, ri) => {
+    x += '<row r="'+(ri+1)+'">';
+    r.forEach((v, ci) => {
+      if (v === null || v === undefined || v === '') return;
+      const ref = colName(ci) + (ri+1);
+      if (typeof v === 'number') x += '<c r="'+ref+'"'+(ri===0?' s="1"':'')+'><v>'+v+'</v></c>';
+      else x += '<c r="'+ref+'" t="inlineStr"'+(ri===0?' s="1"':'')+'><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>';
+    });
+    x += '</row>';
+  });
+  return x + '</sheetData></worksheet>';
+}
+function buildXlsx(){
+  const enc = new TextEncoder(), cn = id => (cat(id)||{}).name || id || '';
+  const sheets = [];
+  const ents = [['Date','Type','Amount','Category','Subcategory','Account','From','To','Source','Note','Entered by','Deleted','Has receipt']];
+  [...S.entries].sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : atMs(a)-atMs(b)).forEach(e => {
+    ents.push([e.date, e.kind, e.amt, e.kind==='expense' ? cn(e.cat) : '', e.sub||'', acctName(e.acct), acctName(e.from), acctName(e.to), e.src||'', e.note||'', whoIs(e.by), e.del ? 'yes' : '', e.rcpt ? 'yes' : '']);
+  });
+  sheets.push(['Entries', ents, [12,10,12,24,26,22,22,22,14,30,12,9,12]]);
+  const ac = [['Account','Owner','Type','Opening balance','Balance now (credit card: amount owed)']];
+  [...S.accts].sort((a,b) => cmp(a.nick,b.nick)).forEach(a => ac.push([a.nick, a.owner, a.type, a.open||0, Math.round(balance(a)*100)/100]));
+  sheets.push(['Accounts', ac, [26,12,18,16,34]]);
+  const bu = [['Category','Subcategory','Period','Amount','Applies from']];
+  [...S.budgets].sort((a,b) => cmp(cn(a.cat),cn(b.cat)) || cmp(a.sub||'',b.sub||'') || cmp(a.from,b.from)).forEach(b => bu.push([cn(b.cat), b.sub||'(whole category)', b.period==='Y'?'Yearly':'Monthly', b.amount, b.from]));
+  sheets.push(['Budgets', bu, [24,28,10,12,12]]);
+  const ca = [['Category','Subcategory']];
+  [...S.cats].sort((a,b) => cmp(a.name,b.name)).forEach(c => [...c.subs].sort(cmp).forEach(s => ca.push([c.name, s])));
+  sheets.push(['Categories', ca, [26,30]]);
+  const files = [
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i) => '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i) => '<sheet name="'+s[0]+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i) => '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']
+  ].map(([name, x]) => ({ name, data: enc.encode(x) }));
+  sheets.forEach((s,i) => files.push({ name:'xl/worksheets/sheet'+(i+1)+'.xml', data: enc.encode(sheetXml(s[1], s[2])) }));
+  return zipStore(files);
+}
+async function exportData(){
+  const name = 'MAs-Wallet-' + todayStr() + '.xlsx';
+  const file = new File([buildXlsx()], name, { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  lsSet('mw-last-export', todayStr());
+  try {
+    if (navigator.canShare && navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], title:name }); render(); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Exported ' + name); render();
+}
 
 function moreView(){
-  const n = S.entries.length;
   return '<div class="card"><b>'+esc(S.user.displayName||'')+'</b><div class="small muted">'+esc(S.user.email)+'</div></div>'+
     '<div class="sec">Lists</div>'+
     '<button class="btn" data-a="addsubopen">Add a subcategory</button>'+
     '<button class="btn" data-a="addcatopen">Add a category</button>'+
-    '<div class="sec">Trial tools</div>'+
-    '<div class="card small muted">Clearing removes every income, expense and transfer entry for both of you. Accounts and opening balances stay as they are. You currently have '+n+' entries.</div>'+
-    '<button class="btn danger" data-a="clearopen"'+(n?'':' disabled')+'>Clear all entries</button>'+
+    '<div class="sec">Your data</div>'+
+    '<div class="card small muted">Export saves everything (entries, accounts, budgets, categories) as one Excel file. Receipt photos are not included. '+(lsGet('mw-last-export') ? 'Last export: '+dayLabel(lsGet('mw-last-export'))+'.' : 'You have not exported yet.')+' A weekly export is a good habit. Entries are never erased, only marked deleted.</div>'+
+    '<button class="btn primary" data-a="export">Export all data to Excel</button>'+
     '<div class="sec">Account</div>'+
     '<button class="btn" data-a="signout">Sign out</button>'+
-    '<p class="small muted" style="margin-top:16px">MA’s Wallet · trial version. If the app looks out of date after an update, close it fully from the app switcher and open it again.</p>';
+    '<p class="small muted" style="margin-top:16px">MA’s Wallet · version 4. If the app looks out of date after an update, close it fully from the app switcher and open it again.</p>';
 }
 
 /* ---------- sheets ---------- */
@@ -407,7 +537,7 @@ function sheetView(){
     b = '<h2>'+esc(a.nick)+'</h2><div class="small muted">'+esc(a.owner)+' · '+esc(a.type)+'</div>'+
       '<div class="lbl">Name</div><input type="text" id="fAName" maxlength="40" value="'+esc(a.nick)+'" autocomplete="off">'+
       '<div class="lbl">'+(isCard(a)?'Amount owed at the start (₹)':'Opening balance (₹)')+'</div><input type="text" inputmode="decimal" class="big" id="fOpen" value="'+esc(a.open||0)+'">'+
-      '<button class="btn primary" data-a="saveopen">Save</button><button class="btn" data-a="close">Cancel</button>';
+      '<button class="btn primary" data-a="saveopen">Save</button><button class="btn" data-a="stmtopen" data-id="'+esc(a.id)+'">View statement</button><button class="btn" data-a="close">Cancel</button>';
   }
   else if (sh.t === 'bud') {
     const c = cat(sh.cat), bs = S.bs, vers = lineVersions(sh.cat, sh.sub).slice().reverse();
@@ -450,12 +580,6 @@ function sheetView(){
       (sh.err ? '<div class="err">'+esc(sh.err)+'</div>' : '')+
       '<button class="btn primary" data-a="savecat">Add</button><button class="btn" data-a="close">Cancel</button>';
   }
-  else if (sh.t === 'clear') {
-    b = '<h2>Clear all entries?</h2><p>This permanently deletes all <b>'+S.entries.length+'</b> income, expense and transfer entries for both of you. Accounts stay, and budgets stay.</p>'+
-      '<label style="display:flex;gap:10px;align-items:center;margin-top:8px"><input type="checkbox" id="fRes" checked style="width:22px;height:22px"> <span>Also reset every account\u2019s opening balance to \u20B90</span></label>'+
-      '<div class="lbl">Type CLEAR to confirm</div><input type="text" id="fClear" autocomplete="off" autocapitalize="characters">'+
-      '<button class="btn danger" data-a="doclear" id="btnClear" disabled>Delete all entries</button><button class="btn" data-a="close">Cancel</button>';
-  }
   return '<div class="drop" data-a="backdrop"><div class="sheet" data-stop="1" role="dialog" aria-modal="true">'+b+'</div></div>';
 }
 
@@ -480,6 +604,13 @@ function entrySheet(){
     b += '<div class="lbl">From</div><select id="fFrom">'+opts(accAll, f.from)+'</select><div class="lbl">To</div><select id="fTo">'+opts(accAll, f.to)+'</select>';
   }
   b += '<div class="lbl">Date</div><input type="date" id="fDate" value="'+esc(f.date)+'"><div class="lbl">Note (optional)</div><input type="text" id="fNote" maxlength="80" value="'+esc(f.note)+'" autocomplete="off">';
+  b += '<div class="lbl">Receipt photo (optional)</div>';
+  if (f.busy) b += '<div class="small muted">Preparing the photo\u2026</div>';
+  else if (f.photo) b += '<img class="rimg" alt="Receipt" src="'+f.photo+'"><button class="btn" data-a="rcdrop">Remove this photo</button>';
+  else if (f.rc && !f.rmv) {
+    b += (f.view ? '<img class="rimg" alt="Receipt" src="'+f.view+'">' : '<button class="btn" data-a="rcview">View receipt</button>') +
+      '<label class="btn filebtn">Replace photo<input type="file" accept="image/*" id="fFile"></label><button class="btn danger" data-a="rcremove">Remove receipt</button>';
+  } else b += '<label class="btn filebtn">Add a photo<input type="file" accept="image/*" id="fFile"></label>';
   if (f.err) b += '<div class="err">'+esc(f.err)+'</div>';
   b += '<button class="btn primary" data-a="save">'+(editing?'Save changes':'Save')+'</button>'+(editing ? '<button class="btn danger" data-a="del">Delete this entry</button>' : '')+'<button class="btn" data-a="close">Cancel</button>';
   return b;
@@ -490,7 +621,7 @@ function newEntry(kind){
   const me = S.user ? (PEOPLE[S.user.email]||'') : '';
   const last = lsGet('mw-last-acct');
   const dflt = (last && acct(last) && last!=='cash' && last!=='savcash') ? last : (me==='Monika' ? 'monikacash' : 'anandcash');
-  return { id:null, kind, amt:'', date:todayStr(), cat:'', sub:'', acct: kind==='income' ? SRC_ACCT.Salary : dflt, src:'Salary', from:'anandbank', to:'anandcash', note:'', err:'' };
+  return { id:null, kind, amt:'', date:todayStr(), cat:'', sub:'', acct: kind==='income' ? SRC_ACCT.Salary : dflt, src:'Salary', from:'anandbank', to:'anandcash', note:'', err:'', rc:false, rmv:false, photo:'', view:'', busy:false };
 }
 function cap(){
   const f = S.f; if (!f) return;
@@ -510,6 +641,29 @@ function capB(){
   if ($('fBAmt')) bs.amt = $('fBAmt').value;
   if ($('fBFrom')) bs.from = $('fBFrom').value;
 }
+
+/* ---------- receipt photos ---------- */
+async function shrink(file){
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation:'from-image' }); }
+  catch (e) { bmp = await new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => ok(im); im.onerror = no; im.src = u; }); }
+  const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+  for (const [maxDim, q] of [[1280,0.6],[1280,0.5],[1024,0.5],[900,0.45],[800,0.4]]) {
+    const k = Math.min(1, maxDim / Math.max(w0, h0)), cv = document.createElement('canvas');
+    cv.width = Math.round(w0*k); cv.height = Math.round(h0*k);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const url = cv.toDataURL('image/jpeg', q);
+    if (url.length < 300000) return url;
+  }
+  throw new Error('too-big');
+}
+async function pickPhoto(file){
+  cap(); S.f.busy = true; S.f.err = ''; render();
+  try { S.f.photo = await shrink(file); S.f.rmv = false; }
+  catch (e) { S.f.err = 'That photo could not be used. Try another one.'; }
+  S.f.busy = false; render();
+}
+
 const parseAmt = v => { const n = Number(String(v).replace(/[,\s₹]/g,'')); return isFinite(n) ? Math.round(n*100)/100 : NaN; };
 
 function toast(msg, undo){
@@ -534,14 +688,34 @@ function save(){
   if (f.kind==='expense') { data.cat = f.cat; data.sub = f.sub; data.acct = f.acct; lsSet('mw-last-acct', f.acct); }
   else if (f.kind==='income') { data.src = f.src; data.acct = f.acct; }
   else { data.from = f.from; data.to = f.to; }
-  if (f.id) updateDoc(doc(db,'entries',f.id), { ...data, edited:by, upd:serverTimestamp() }).catch(fail);
-  else addDoc(collection(db,'entries'), { ...data, by, del:false, at:serverTimestamp() }).catch(fail);
+  if (f.busy) { f.err = 'Please wait, the photo is still being prepared.'; render(); return; }
+  const wb = writeBatch(db); let ref;
+  if (f.id) {
+    ref = doc(db,'entries',f.id); const up = { ...data, edited:by, upd:serverTimestamp() };
+    if (f.photo) up.rcpt = true; else if (f.rmv) up.rcpt = false;
+    wb.update(ref, up);
+  } else { ref = doc(collection(db,'entries')); wb.set(ref, { ...data, by, del:false, at:serverTimestamp(), rcpt:!!f.photo }); }
+  if (f.photo) wb.set(doc(db,'receipts',ref.id), { data:f.photo, by, at:serverTimestamp() });
+  else if (f.rmv && f.id) wb.delete(doc(db,'receipts',ref.id));
+  wb.commit().catch(fail);
   S.month = f.date.slice(0,7) > S.month || f.date.slice(0,7) < S.month ? f.date.slice(0,7) : S.month;
   S.sheet = null; S.f = null; render(); toast('Saved.');
 }
 
 const A = {
-  tab(d){ S.tab = d.t; S.sheet = null; render(); },
+  tab(d){ S.tab = d.t; S.sheet = null; S.stmt = null; render(); },
+  rcdrop(){ cap(); S.f.photo = ''; render(); },
+  rcremove(){ cap(); S.f.rmv = true; S.f.view = ''; render(); },
+  async rcview(){
+    cap(); const id = S.f.id; S.f.view = ''; S.f.busy = true; render();
+    try { const d = await getDoc(doc(db,'receipts',id)); S.f.view = d.exists() ? d.data().data : ''; if (!S.f.view) S.f.err = 'The receipt could not be found.'; }
+    catch (e) { S.f.err = 'Could not load the receipt (' + (e.code||'error') + ').'; }
+    S.f.busy = false; render();
+  },
+  asontoday(){ S.asOn = ''; render(); },
+  stmtopen(d){ const today = todayStr(); S.stmt = { id:d.id, from: today.slice(0,7)+'-01', to: today }; S.sheet = null; render(); },
+  stmtclose(){ S.stmt = null; render(); },
+  export(){ exportData(); },
   clearday(){ S.hf.day = ''; render(); },
   mprev(){ S.month = shiftMonth(S.month,-1); S.hf.day = ''; render(); },
   mnext(){ S.month = shiftMonth(S.month,1); S.hf.day = ''; render(); },
@@ -549,7 +723,7 @@ const A = {
   kind(d){ cap(); const keep = {amt:S.f.amt, date:S.f.date, note:S.f.note}; S.f = { ...newEntry(d.k), ...keep }; render(); },
   edit(d){
     const e = S.entries.find(x => x.id === d.id); if (!e) return;
-    S.f = { id:e.id, kind:e.kind, amt:String(e.amt), date:e.date, cat:e.cat||'', sub:e.sub||'', acct:e.acct||'', src:e.src||'Salary', from:e.from||'anandbank', to:e.to||'anandcash', note:e.note||'', err:'' };
+    S.f = { id:e.id, kind:e.kind, amt:String(e.amt), date:e.date, cat:e.cat||'', sub:e.sub||'', acct:e.acct||'', src:e.src||'Salary', from:e.from||'anandbank', to:e.to||'anandcash', note:e.note||'', err:'', rc:!!e.rcpt, rmv:false, photo:'', view:'', busy:false };
     S.sheet = {t:'entry'}; render();
   },
   save, close(){ S.sheet = null; S.f = null; render(); },
@@ -565,7 +739,10 @@ const A = {
     if (!nick) err = 'Type a name for the account.';
     else if (S.accts.some(a => a.nick.toLowerCase() === nick.toLowerCase())) err = 'An account with that name already exists.';
     else if (isNaN(open)) err = 'Enter the opening balance as a number.';
-    if (err) { S.sheet.err = err; render(); $('fAN').value = nick; $('fAB').value = $('fAB').value; return; }
+    const keepO = $('fAO').value, keepT = $('fAT').value, keepB = $('fAB').value;
+    const back = () => { render(); $('fAN').value = nick; $('fAO').value = keepO; $('fAT').value = keepT; $('fAB').value = keepB; };
+    if (err) { S.sheet.err = err; back(); return; }
+    if (nearCheck(S.sheet, nick, S.accts.map(a => a.nick))) { back(); return; }
     const id = 'a' + Date.now().toString(36);
     setDoc(doc(db,'accounts',id), { nick, owner, type, open, order: Math.max(0, ...S.accts.map(a => a.order||0)) + 1 }).catch(fail);
     S.sheet = null; render(); toast('Account added.');
@@ -593,6 +770,7 @@ const A = {
     if (!nm) err = 'The name cannot be empty.';
     else if (S.cats.some(x => x.id !== c.id && x.name.toLowerCase() === nm.toLowerCase())) err = 'Another category already has that name.';
     if (err) { S.sheet.err = err; render(); $('fCN').value = nm; return; }
+    if (nearCheck(S.sheet, nm, S.cats.map(x => x.name), c.name)) { render(); $('fCN').value = nm; return; }
     updateDoc(doc(db,'categories',c.id), { name:nm }).catch(fail); S.sheet = null; render(); toast('Category renamed.');
   },
   async renamesub(){
@@ -601,6 +779,7 @@ const A = {
     if (!nm) err = 'The name cannot be empty.';
     else if (c.subs.some(x => x !== old && x.toLowerCase() === nm.toLowerCase())) err = 'Another subcategory here already has that name.';
     if (err) { sh.err2 = err; render(); $('fSN').value = nm; return; }
+    if (nearCheck(sh, nm, c.subs, old, 'err2')) { render(); $('fSN').value = nm; return; }
     if (nm === old) { S.sheet = null; S.bs = null; render(); return; }
     const subs = c.subs.map(x => x === old ? nm : x);
     const ops = [ b => b.update(doc(db,'categories',c.id), { subs }) ];
@@ -643,6 +822,7 @@ const A = {
     if (!c) err = 'Choose a category.'; else if (!name) err = 'Type a name.';
     else if (c.subs.some(s => s.toLowerCase() === name.toLowerCase())) err = 'That subcategory already exists here.';
     if (err) { S.sheet.err = err; render(); $('fCat').value = cid; $('fName').value = name; return; }
+    if (nearCheck(S.sheet, name, c.subs)) { render(); $('fCat').value = cid; $('fName').value = name; return; }
     updateDoc(doc(db,'categories',cid), { subs: arrayUnion(name) }).catch(fail); S.sheet = null; render(); toast('Subcategory added.');
   },
   savecat(){
@@ -650,17 +830,9 @@ const A = {
     if (!name || !sub) err = 'Type both a category and a first subcategory.';
     else if (S.cats.some(c => c.name.toLowerCase() === name.toLowerCase())) err = 'That category already exists.';
     if (err) { S.sheet.err = err; render(); $('fName').value = name; $('fSub').value = sub; return; }
+    if (nearCheck(S.sheet, name, S.cats.map(c => c.name))) { render(); $('fName').value = name; $('fSub').value = sub; return; }
     const id = 'c' + Date.now().toString(36);
     setDoc(doc(db,'categories',id), { name, subs:[sub], order:S.cats.length }).catch(fail); S.sheet = null; render(); toast('Category added.');
-  },
-  clearopen(){ S.sheet = {t:'clear'}; render(); },
-  async doclear(){
-    const ids = S.entries.map(e => e.id), reset = $('fRes') ? $('fRes').checked : false, aids = S.accts.map(a => a.id); S.sheet = null; render(); toast('Clearing…');
-    try {
-      for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i,i+400).forEach(id => b.delete(doc(db,'entries',id))); await b.commit(); }
-      if (reset) { const b = writeBatch(db); aids.forEach(id => b.update(doc(db,'accounts',id), { open:0 })); await b.commit(); }
-      toast(reset ? 'All entries cleared and opening balances reset.' : 'All entries cleared.'); }
-    catch (e) { fail(e); }
   },
   async popup(){ S.err = ''; try { await signInWithPopup(auth, provider); } catch (e) { S.err = 'Sign-in problem (' + (e.code||'error') + '): ' + e.message; render(); } },
   async redirect(){ S.err = ''; try { await signInWithRedirect(auth, provider); } catch (e) { S.err = 'Sign-in problem (' + (e.code||'error') + '): ' + e.message; render(); } },
@@ -673,16 +845,18 @@ document.addEventListener('click', ev => {
   const fn = A[el.dataset.a]; if (fn) fn(el.dataset, ev);
 });
 document.addEventListener('change', ev => {
+  if (ev.target.id === 'fFile') { const fl = ev.target.files && ev.target.files[0]; if (fl) pickPhoto(fl); return; }
   const k = ev.target.dataset && ev.target.dataset.ch; if (!k) return;
   if (k === 'hkind') { S.hf.kind = ev.target.value; render(); }
   else if (k === 'hcat') { S.hf.cat = ev.target.value; render(); }
+  else if (k === 'hwho') { S.hf.who = ev.target.value; render(); }
+  else if (k === 'ason') { S.asOn = ev.target.value; render(); }
+  else if (k === 'sfrom') { if (ev.target.value && S.stmt) { S.stmt.from = ev.target.value; if (S.stmt.to < S.stmt.from) S.stmt.to = S.stmt.from; render(); } }
+  else if (k === 'sto') { if (ev.target.value && S.stmt) { S.stmt.to = ev.target.value; if (S.stmt.to < S.stmt.from) S.stmt.from = S.stmt.to; render(); } }
   else if (k === 'hmonth') { if (/^\d{4}-\d{2}$/.test(ev.target.value)) { S.month = ev.target.value; S.hf.day = ''; render(); } }
   else if (k === 'hday') { S.hf.day = ev.target.value; if (S.hf.day) S.month = S.hf.day.slice(0,7); render(); }
   else if (k === 'fcat') { cap(); S.f.sub = ''; render(); }
   else if (k === 'fsrc') { cap(); S.f.acct = SRC_ACCT[S.f.src] || S.f.acct; render(); }
-});
-document.addEventListener('input', ev => {
-  if (ev.target.id === 'fClear') { const b = $('btnClear'); if (b) b.disabled = ev.target.value.trim().toUpperCase() !== 'CLEAR'; }
 });
 render();
 </script>
