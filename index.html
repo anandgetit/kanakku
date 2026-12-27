@@ -297,7 +297,7 @@ const catColor = id => { const i = S.cats.findIndex(c => c.id === id); return PA
 const inrShort = n => { n = Math.round(Number(n||0)); return n >= 100000 ? '₹'+(n/100000).toFixed(2).replace(/\.?0+$/,'')+' L' : inr(n); };
 function chartHtml(items, total, sub, big, othersAttr){
   const parts = items.slice(0, big ? 7 : 5), ro = items.slice(big ? 7 : 5).reduce((s,x) => s+x.v, 0);
-  if (ro > 0) parts.push({ label:'Others', v:ro, color:'#9aa9a3', attr:othersAttr||'' });
+  if (ro > 0) parts.push({ label:'Others', v:ro, color:'#9aa9a3', attr: typeof othersAttr === 'function' ? othersAttr(items.slice(big ? 7 : 5)) : (othersAttr||'') });
   const r = 52, C = 2*Math.PI*r; let off = 0, seg = '', lg = '';
   parts.forEach(p => {
     const L = p.v/total*C, gap = parts.length > 1 ? 1.5 : 0;
@@ -306,7 +306,7 @@ function chartHtml(items, total, sub, big, othersAttr){
     const inner = '<i style="background:'+p.color+'"></i><span>'+esc(p.label)+'</span><b>'+inr(p.v)+'</b><em>'+Math.round(p.v/total*100)+'%</em>';
     lg += p.attr ? '<button class="lg" '+p.attr+'>'+inner+'</button>' : '<div class="lg">'+inner+'</div>';
   });
-  const svg = '<svg viewBox="0 0 150 150" role="img" aria-label="Chart of where the money went">'+seg+'<text x="75" y="72" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">'+inr(total)+'</text><text x="75" y="89" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">'+esc(sub)+'</text></svg>';
+  const svg = '<svg viewBox="0 0 150 150" role="img" aria-label="Chart of where the money went">'+seg+'<text x="75" y="72" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">'+inrShort(total)+'</text><text x="75" y="89" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">'+esc(sub)+'</text></svg>';
   return svg + '<div class="lgs">'+lg+'</div>';
 }
 
@@ -358,8 +358,8 @@ function homeView(){
   h += '<div class="sec">Where it went <small>'+(rows.length ? 'tap a slice to open' : monthName(m))+'</small></div>';
   if (!rows.length) h += '<div class="card muted small">No expenses in this month yet. Tap the + button to add one.</div>';
   else {
-    const items = rows.map(([cid,v]) => ({ label:(cat(cid)||{}).name || cid, v, color:catColor(cid), attr:'data-a="catdrill" data-c="'+esc(cid)+'"' }));
-    h += '<div class="card dcard">'+chartHtml(items, spent, 'spent', false, 'data-a="catdrill" data-c="All"')+'</div>';
+    const items = rows.map(([cid,v]) => ({ id:cid, label:(cat(cid)||{}).name || cid, v, color:catColor(cid), attr:'data-a="catdrill" data-c="'+esc(cid)+'"' }));
+    h += '<div class="card dcard">'+chartHtml(items, spent, 'spent', false, rest => 'data-a="catdrill" data-c="OTHERS" data-set="'+rest.map(x => esc(x.id)).join(',')+'"')+'</div>';
   }
   h += '<div class="sec" id="overList">Over budget <small>'+monthName(m)+'</small></div>';
   if (!bl.length) h += '<div class="card muted small">No budgets set yet. Open Budgets to set them.</div>';
@@ -395,6 +395,7 @@ function histActive(){
   const f = S.hf, a = [];
   if (f.kind !== 'all') a.push(['kind', {expense:'Expenses',income:'Income',transfer:'Transfers'}[f.kind]]);
   if (f.cat !== 'All') { const c = cat(f.cat); a.push(['cat', c ? c.name : 'Category']); if (f.sub !== 'All') a.push(['sub', f.sub]); }
+  if (f.set && f.set.length) a.push(['set', 'Smaller categories ('+f.set.length+')']);
   if (f.who !== 'All') a.push(['who', 'By '+f.who]);
   if (rangeOn()) a.push(['range', rangeLabel(f.from, f.to)]);
   return a;
@@ -415,6 +416,7 @@ function histView(){
   let es = rangeOn() ? live().filter(e => (!S.hf.from || e.date >= S.hf.from) && (!S.hf.to || e.date <= S.hf.to)) : monthEntries(S.month);
   if (S.hf.kind !== 'all') es = es.filter(e => e.kind === S.hf.kind);
   if (S.hf.cat !== 'All') { es = es.filter(e => e.kind==='expense' && e.cat === S.hf.cat); if (S.hf.sub !== 'All') es = es.filter(e => e.sub === S.hf.sub); }
+  if (S.hf.set && S.hf.set.length) es = es.filter(e => e.kind==='expense' && S.hf.set.includes(e.cat));
   if (S.hf.who !== 'All') es = es.filter(e => whoIs(e.by) === S.hf.who);
   const cats = [...S.cats].sort((a,b) => cmp(a.name,b.name)), selCat = S.hf.cat !== 'All' ? cat(S.hf.cat) : null, act = histActive();
   let h = (rangeOn() ? '' : monthNav(true));
@@ -734,7 +736,7 @@ function moreView(){
     '<button class="btn primary" data-a="exportrange"'+(S.bkBusy?' disabled':'')+'>Export this range to Excel</button></div>'+
     '<div class="sec">Account</div>'+
     '<button class="btn" data-a="signout">Sign out</button>'+
-    '<p class="small muted" style="margin-top:16px">MA’s Wallet · version 8. If the app looks out of date after an update, close it fully from the app switcher and open it again.</p>';
+    '<p class="small muted" style="margin-top:16px">MA’s Wallet · version 9. If the app looks out of date after an update, close it fully from the app switcher and open it again.</p>';
   return h;
 }
 
@@ -1163,11 +1165,11 @@ const A = {
   stmtclose(){ S.stmt = null; render(); },
   export(){ fullBackup(); },
   goover(){ const el = $('overList'); if (el) el.scrollIntoView({ behavior:'smooth', block:'start' }); },
-  catdrill(d){ S.toTop = true; S.hf = { kind:'expense', cat:d.c, sub:'All', who:'All', from:'', to:'' }; S.hmode = 'list'; S.tab = 'hist'; S.sheet = null; S.stmt = null; render(); },
+  catdrill(d){ S.toTop = true; S.hf = { kind:'expense', cat: d.c === 'OTHERS' ? 'All' : d.c, set: d.c === 'OTHERS' ? d.set.split(',') : null, sub:'All', who:'All', from:'', to:'' }; S.hmode = 'list'; S.tab = 'hist'; S.sheet = null; S.stmt = null; render(); },
   hfopen(){ S.hopen = !S.hopen; render(); },
   hmode(d){ S.hmode = d.m; render(); },
-  hfclr(d){ const f = S.hf; if (d.k === 'kind') f.kind = 'all'; else if (d.k === 'cat') { f.cat = 'All'; f.sub = 'All'; } else if (d.k === 'sub') f.sub = 'All'; else if (d.k === 'who') f.who = 'All'; else if (d.k === 'range') { f.from = ''; f.to = ''; } render(); },
-  hfcat(d){ S.hf.cat = d.c; S.hf.sub = 'All'; render(); },
+  hfclr(d){ const f = S.hf; if (d.k === 'kind') f.kind = 'all'; else if (d.k === 'cat') { f.cat = 'All'; f.sub = 'All'; } else if (d.k === 'sub') f.sub = 'All'; else if (d.k === 'who') f.who = 'All'; else if (d.k === 'set') f.set = null; else if (d.k === 'range') { f.from = ''; f.to = ''; } render(); },
+  hfcat(d){ S.hf.cat = d.c; S.hf.sub = 'All'; S.hf.set = null; render(); },
   hfsub(d){ S.hf.sub = d.s; S.hmode = 'list'; render(); },
   bkfull(){ fullBackup(); },
   bkmonth(){ const d = monthDue(); if (d) exportData({ from:d.from, to:d.to }); },
@@ -1342,7 +1344,7 @@ document.addEventListener('change', ev => {
   if (ev.target.id === 'impFile') { const fl = ev.target.files && ev.target.files[0]; if (fl) handleStmtFile(fl); return; }
   const k = ev.target.dataset && ev.target.dataset.ch; if (!k) return;
   if (k === 'hkind') { S.hf.kind = ev.target.value; render(); }
-  else if (k === 'hcat') { S.hf.cat = ev.target.value; S.hf.sub = 'All'; render(); }
+  else if (k === 'hcat') { S.hf.cat = ev.target.value; S.hf.sub = 'All'; S.hf.set = null; render(); }
   else if (k === 'hsub') { S.hf.sub = ev.target.value; render(); }
   else if (k === 'hwho') { S.hf.who = ev.target.value; render(); }
   else if (k === 'ason') { S.asOn = ev.target.value; render(); }
