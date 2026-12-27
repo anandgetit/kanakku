@@ -554,7 +554,7 @@ function stmtView(){
   let run = balance(a, prevDay(st.from)), tin = 0, tout = 0;
   let h = '<button class="btn sm" data-a="stmtclose" style="margin-top:0">\u2039 Back to accounts</button><div class="sec" style="margin-top:12px">'+esc(a.nick)+' <small>'+(card ? 'amount owed' : 'balance')+'</small></div>'+
     '<div class="flt"><div><div class="lbl" style="margin-top:0">From</div><input type="date" data-ch="sfrom" value="'+esc(st.from)+'"></div><div><div class="lbl" style="margin-top:0">To</div><input type="date" data-ch="sto" value="'+esc(st.to)+'"></div></div>'+
-    '<div class="row" style="margin-top:10px"><div class="top"><span class="nm">Opening on '+dayLabel(st.from)+'</span><span class="amt">'+inr(run)+'</span></div></div>';
+    '<div class="small muted" style="margin-top:8px">Tap any entry to edit or delete it.</div>'+'<div class="row" style="margin-top:10px"><div class="top"><span class="nm">Opening on '+dayLabel(st.from)+'</span><span class="amt">'+inr(run)+'</span></div></div>';
   if (!rows.length) h += '<div class="card muted small">No movements in this period.</div>';
   rows.forEach(e => {
     const d = eff(e); run += d; if (d > 0) tin += d; else tout -= d;
@@ -562,7 +562,7 @@ function stmtView(){
     if (e.kind==='expense') { const c = cat(e.cat); ti = e.sub || (c ? c.name : 'Expense'); su = 'Expense'; }
     else if (e.kind==='income') { ti = e.src || 'Income'; su = 'Income'; }
     else { ti = e.to === a.id ? 'Transfer from '+acctName(e.from) : 'Transfer to '+acctName(e.to); su = 'Transfer'; }
-    h += '<div class="row"><div class="top"><span class="nm">'+esc(ti)+'</span><span class="amt k-'+e.kind+'">'+(d>0?'+':'\u2212')+inr(Math.abs(d)).replace('\u2212','')+'</span></div><div class="top small muted"><span>'+dayLabel(e.date)+' \u00B7 '+su+' \u00B7 '+esc(whoIs(e.by))+(e.note ? ' \u00B7 '+esc(e.note) : '')+'</span><span class="num">'+inr(run)+'</span></div></div>';
+    h += '<button class="row" data-a="edit" data-id="'+esc(e.id)+'"><div class="top"><span class="nm">'+esc(ti)+'</span><span class="amt k-'+e.kind+'">'+(d>0?'+':'\u2212')+inr(Math.abs(d)).replace('\u2212','')+'</span></div><div class="top small muted"><span>'+dayLabel(e.date)+' \u00B7 '+su+' \u00B7 '+esc(whoIs(e.by))+(e.note ? ' \u00B7 '+esc(e.note) : '')+'</span><span class="num">'+inr(run)+'</span></div></button>';
   });
   h += '<div class="row" style="margin-top:10px"><div class="top"><span class="nm">Closing on '+dayLabel(st.to)+'</span><span class="amt">'+inr(run)+'</span></div><div class="small muted">In '+inr(tin)+' \u00B7 Out '+inr(tout)+'</div></div>';
   return h;
@@ -736,7 +736,7 @@ function moreView(){
     '<button class="btn primary" data-a="exportrange"'+(S.bkBusy?' disabled':'')+'>Export this range to Excel</button></div>'+
     '<div class="sec">Account</div>'+
     '<button class="btn" data-a="signout">Sign out</button>'+
-    '<p class="small muted" style="margin-top:16px">MA’s Wallet · version 9. If the app looks out of date after an update, close it fully from the app switcher and open it again.</p>';
+    '<p class="small muted" style="margin-top:16px">MA’s Wallet · version 10. If the app looks out of date after an update, close it fully from the app switcher and open it again.</p>';
   return h;
 }
 
